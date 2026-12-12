@@ -57,8 +57,8 @@ const ALLIES = {
   gravemoth: { speed: 6.5, dmg: 0.12, height: 0.9, color: 0xc8b8ff, hpPct: 0.3, heal: 0.015 },
   // shot: status its projectiles apply. atkCd: seconds between melee hits (default 0.7).
   frostsprite: { speed: 6.5, dmg: 0.2, height: 1.0, color: 0x9ae8ff, hpPct: 0.25, ranged: 8, shootCd: 1.2, shot: { slow: 2 } },
-  spectralblade: { speed: 8, dmg: 0.17, height: 1.3, color: 0xc8b8ff, hpPct: 0.3, atkCd: 0.4 },
-  miretoad: { speed: 5, dmg: 0.13, height: 0.6, color: 0x8aff5a, hpPct: 0.45, ranged: 6, shootCd: 1.5, shot: { poison: 3 } },
+  spectralblade: { speed: 8, dmg: 0.17, height: 1.7, color: 0xc8b8ff, hpPct: 0.3, atkCd: 0.4 },
+  miretoad: { speed: 5, dmg: 0.13, height: 0.75, color: 0x8aff5a, hpPct: 0.45, ranged: 6, shootCd: 1.5, shot: { poison: 3 } },
   // Legendary summons (4% of items). Big and much stronger.
   // dmgTaken: multiplier on damage it takes (above 1 = lower defense).
   // breath: fire cone that hits everything in front and sets it burning. cleave: extra enemies hit

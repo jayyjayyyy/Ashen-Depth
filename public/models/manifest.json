@@ -38,7 +38,14 @@
     "trader": "trader.glb",
     "dragon": "summon_dragon.glb",
     "cerberus": "summon_cerberus.glb",
-    "kingcobra": "summon_kingcobra.glb"
+    "kingcobra": "summon_kingcobra.glb",
+    "zombie": "zombie.glb",
+    "boss_hierophant": "boss_hierophant.glb",
+    "boss_tyrant": "boss_tyrant.glb",
+    "boss_emberking": "boss_emberking.glb",
+    "frostsprite": "frostsprite.glb",
+    "spectralblade": "spectralblade.glb",
+    "miretoad": "miretoad.glb"
   },
   "weapons": {
     "katana": "weapons/katana.glb",
@@ -81,6 +88,8 @@
     "boss_warden": [{ "bone": "RightHand", "weapon": "warhammer", "rot": [1.5707963267948966, 0, 0] }],
     "boss_fallen": [{ "bone": "RightHand", "weapon": "fallen_blade", "rot": [1.5707963267948966, 0, 0] }],
     "boss_revenant": [{ "bone": "RightHand", "weapon": "revenant_blade", "rot": [1.5707963267948966, 0, 0] }],
+    "boss_emberking": [{ "bone": "RightHand", "weapon": "fallen_blade", "rot": [1.5707963267948966, 0, 0] }],
+    "boss_hierophant": [{ "bone": "RightHand", "weapon": "lich_staff", "rot": [1.5707963267948966, 0, 0] }],
     "miniboss_brute": [{ "bone": "RightHand", "weapon": "brute_hammer", "rot": [1.5707963267948966, 0, 0] }],
     "ogre": [{ "bone": "RightHand", "weapon": "ogre_weapon", "rot": [1.5707963267948966, 0, 0] }],
     "miniboss_warchief": [{ "bone": "RightHand", "weapon": "warchief_axe", "rot": [1.5707963267948966, 0, 0] }],

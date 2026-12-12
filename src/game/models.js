@@ -36,6 +36,8 @@ export async function loadModels() {
 }
 
 const PI = Math.PI;
+// How high (as a share of their height) GLB models that fly hover above the floor.
+const GLB_HOVER = { dragon: 0.38, frostsprite: 0.22, spectralblade: 0.3 };
 const SKIN = skin(0xd8a982);
 const SOCKET = mat(0x100c0a, { roughness: 1, _id: "socket" });
 const forward = (grip, a = 0.95) => { grip.rotation.x = a; return grip; }; // weapon tilted up and forward
@@ -1232,9 +1234,9 @@ export class Avatar {
       this._floorY = -anchorY * s;
       this.hover = 0;
     } else {
-      // The dragon GLB sits on its tail. Lift it so the hover reads, then bob around that.
+      // Flying models sit on the ground in the file. Lift them so the hover reads, then bob around that.
       this._floorY = -minY * s;
-      this.hover = this.key === "dragon" ? 0.38 : 0;
+      this.hover = GLB_HOVER[this.key] || 0;
     }
     model.position.y = this._floorY + this.height * this.hover;
     this.attachGlbWeapons(model);
