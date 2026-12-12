@@ -12,7 +12,7 @@ Built with Three.js (3D), Vite (bundling) and Capacitor (Android and iOS apps).
 
 ## Get the Android app
 
-1. On your phone, open **github.com/jayyjayyyy/rom/releases** (or the repo's new name if you renamed it) and open **Latest Android build**.
+1. On your phone, open **github.com/jayyjayyyy/Ashen-Depth/releases** and open **Latest Android build**.
 2. Tap **AshenDepths.apk** to download it, then open the download.
 3. If Android asks, allow your browser to **install unknown apps**, then tap **Install**.
 
@@ -24,7 +24,7 @@ Every push to `main` builds the iPhone app on one of GitHub's Macs (no Mac neede
 
 **Option A: download and sideload (free)**
 
-1. Open **github.com/jayyjayyyy/rom/releases**, open **Latest iOS build** and download **AshenDepths.ipa** (on a computer).
+1. Open **github.com/jayyjayyyy/Ashen-Depth/releases**, open **Latest iOS build** and download **AshenDepths.ipa** (on a computer).
 2. Install it with **AltStore** (altstore.io) or **Sideloadly** (sideloadly.io): plug in your iPhone, drop in the `.ipa`, sign in with your Apple ID.
 3. On the iPhone, trust it under **Settings → General → VPN & Device Management**, and turn on **Developer Mode** if iOS asks (Settings → Privacy & Security).
 
@@ -54,7 +54,7 @@ To put it on the App Store later, pick a TestFlight build in App Store Connect, 
 
 ## Play the web version
 
-One-time setup: on GitHub, open the repo's **Settings → Pages**, and under **Source** pick **GitHub Actions**. After the next push (or re-running the "Web version" workflow under **Actions**), the game is live at **https://jayyjayyyy.github.io/rom/** (the last part follows the repo name).
+One-time setup: on GitHub, open the repo's **Settings → Pages**, and under **Source** pick **GitHub Actions**. After the next push (or re-running the "Web version" workflow under **Actions**), the game is live at **https://jayyjayyyy.github.io/Ashen-Depth/** (the last part follows the repo name).
 
 On a phone, open it and choose **Add to Home screen** (Chrome menu ⋮, or Share in Safari). It then opens full screen like an app. Saves live in that browser, separate from the Android app.
 
