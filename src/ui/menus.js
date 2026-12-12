@@ -1,5 +1,13 @@
 import { ABILITIES } from "../data/abilities.js";
 import { CLASSES, CLASS_ORDER, skillTree, STAT_LABEL, PASSIVES } from "../data/classes.js";
+import { abilitySvg } from "./icons.js";
+
+// Skill tree: each path glows in its stat's color, with a rune for the stat.
+const STAT_COLOR = { hp: "#ff4a4a", mp: "#4a9bff", atk: "#ff8a2a", def: "#a8c0dc", crit: "#ffd24a", speed: "#3fe0b8", lifesteal: "#e0204a", cdr: "#b48cff" };
+// Ability art reuses SVG gradient ids; give each copy in the menu its own so it takes its own color.
+let svgN = 0;
+const icon = (id) => { const t = `m${++svgN}`; return abilitySvg(id).replace(/id="([^"]+)"/g, `id="$1-${t}"`).replace(/url\(#([^)]+)\)/g, `url(#$1-${t})`); };
+const STAT_GLYPH = { hp: "♥", mp: "✧", atk: "⚔", def: "⛉", crit: "✶", speed: "»", lifesteal: "♦", cdr: "⟳" };
 import { RARITY, SLOTS, POTIONS, statText, traitText, sellPrice, mythicEmbers, canEquip, gearLabel, itemName, upgradeCost, upgradeItem, tryReforge, reforgeFailChance, REFORGE_REFUND, canAscend, ascendCost, ascendStats, nextRarity, tryAscend, ASCEND_AT, nextUpgradeStats, upgradeLevel, MAX_UPGRADE, setInfo } from "../data/items.js";
 import { SHRINES, OFFERINGS, shrineDef } from "../data/shrines.js";
 import { RELICS } from "../data/relics.js";
@@ -213,36 +221,54 @@ export class Menus {
   // ---------------- skills ----------------
   skillsHtml() {
     const ch = this.game.char, tree = skillTree(ch.classId), c = CLASSES[ch.classId];
-    const sel = this.selNode;
-    const slots = ch.slots.map((id, i) => `<button class="slot ${this.pickSlot === i ? "picking" : ""}" data-slot="${i}"><span class="ic">${ABILITIES[id].icon}</span><span><small style="color:var(--muted)">Slot ${i + 1}</small><br>${ABILITIES[id].name}</span></button>`).join("");
+    const sel = this.selNode, flare = this.flareNode;
+    this.flareNode = null;
+    const slots = ch.slots.map((id, i) => `<button class="slot ${this.pickSlot === i ? "picking" : ""}" data-slot="${i}"><span class="slot-ic">${icon(id)}</span><span><small>Slot ${i + 1}</small>${ABILITIES[id].name}</span></button>`).join("");
     const picker = this.pickSlot !== undefined
       ? `<div class="picker">${availableAbilities(ch).map((id) => `<button class="btn small" data-pick="${id}">${ABILITIES[id].icon} ${ABILITIES[id].name}${ch.slots.includes(id) ? " ✓" : ""}</button>`).join("")}</div>` : "";
+    const pips = (r, max) => max > 1 ? `<span class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < r ? "on" : ""}"></i>`).join("")}</span>` : "";
+    // What a node is decides its shape: stat rune, empowered skill, new attack, mastery crown, talent star, keystone.
+    const kindOf = (n) => n.legendary ? "legend" : n.unlock ? "attack" : n.upgrade ? "empower" : n.tier === 5 ? "mastery" : n.tier === 7 ? "keystone" : n.talent ? "talent" : "stat";
+    const glyph = (n, stat) => {
+      const k = kindOf(n);
+      if (k === "attack" || k === "empower") return icon(n.unlock || n.upgrade);
+      if (k === "mastery") return "♛";
+      if (k === "keystone") return "✦";
+      if (k === "talent") return "★";
+      return STAT_GLYPH[stat] || "◆";
+    };
     const branches = c.branches.map((b, bi) => {
-      const nodes = tree.filter((n) => n.branch === bi).map((n) => {
+      const nodes = tree.filter((n) => n.branch === bi);
+      const spent = nodes.reduce((a, n) => a + (ch.ranks[n.id] || 0), 0), total = nodes.reduce((a, n) => a + n.maxRank, 0);
+      const html = nodes.map((n) => {
         const r = ch.ranks[n.id] || 0;
         const prevOk = n.tier === 1 || (ch.ranks[`${bi}-${n.tier - 1}`] || 0) > 0;
-        const cls = [r ? "learned" : "", r >= n.maxRank ? "max" : "", prevOk && r < n.maxRank ? "open" : "", !prevOk ? "locked" : "", n.unlock ? "attack" : "", n.talent ? "talent" : "", sel === n.id ? "sel" : ""].join(" ");
-        const mark = n.unlock ? ABILITIES[n.unlock].icon + " " : n.talent ? (n.tier === 7 ? "✦ " : "★ ") : "";
-        return `<button class="node ${cls}" data-node="${n.id}"><span class="r">${r}/${n.maxRank}</span>${mark}${esc(n.name)}</button>`;
+        const afford = prevOk && r < n.maxRank && ch.skillPoints > 0;
+        const cls = ["node", `k-${kindOf(n)}`, r ? "learned" : "", r >= n.maxRank ? "max" : "", afford ? "open" : "", !prevOk ? "locked" : "", sel === n.id ? "sel" : "", flare === n.id ? "flare" : ""].join(" ");
+        return `<button class="${cls}" data-node="${n.id}"><span class="sig">${glyph(n, b.stat)}</span><span class="nm">${esc(n.name)}${pips(r, n.maxRank)}</span></button>`;
       }).join("");
-      return `<div class="branch"><h4>${b.name}<small>${STAT_LABEL[b.stat]}</small></h4>${nodes}</div>`;
+      const pct = Math.round((spent / total) * 100);
+      return `<div class="branch" style="--bc:${STAT_COLOR[b.stat] || "#ff7a2a"}">
+        <div class="crest"><span class="ring" style="--p:${pct}"><span>${STAT_GLYPH[b.stat] || "◆"}</span></span><h4>${esc(b.name)}<small>${STAT_LABEL[b.stat]} · ${spent}/${total}</small></h4></div>
+        <div class="path">${html}</div></div>`;
     });
-    // Six branches: the three originals on top, the Attack / Lifesteal / Cooldown paths below.
-    const tree6 = `<div class="tree">${branches.slice(0, 3).join("")}</div><div class="tree-sep">More paths</div><div class="tree">${branches.slice(3).join("")}</div>`;
-    // Legendary skill: its own node under the three branches.
+    const tree6 = `<div class="tree">${branches.slice(0, 3).join("")}</div><div class="tree-sep"><span>Deeper paths</span></div><div class="tree">${branches.slice(3).join("")}</div>`;
+    // Legendary skill: its own banner under the six paths.
     const L = tree.find((n) => n.legendary);
     const legend = L ? (() => {
       const r = ch.ranks[L.id] || 0, open = canLearn({ ...ch, skillPoints: 99 }, L).ok;
-      const cls = ["legendary", r ? "learned max" : "", !r && open ? "open" : "", !r && !open ? "locked" : "", sel === L.id ? "sel" : ""].join(" ");
-      return `<button class="node ${cls}" data-node="${L.id}"><span class="r">${r ? "Learned" : `${L.cost} pts`}</span>${ABILITIES[L.unlock].icon} ${esc(L.name)} <small>· Legendary · own button</small></button>`;
+      const cls = ["node", "k-legend", r ? "learned max" : "", !r && open && ch.skillPoints >= L.cost ? "open" : "", !r && !open ? "locked" : "", sel === L.id ? "sel" : "", flare === L.id ? "flare" : ""].join(" ");
+      return `<button class="${cls}" data-node="${L.id}"><span class="sig">${icon(L.unlock)}</span><span class="nm">${esc(L.name)}<small>${r ? "Learned · on its own gold button" : open ? `Legendary skill · ${L.cost} points` : "Legendary skill · learn any Mastery to unlock"}</small></span></button>`;
     })() : "";
     let detail = "";
     if (sel) {
       const n = tree.find((x) => x.id === sel), r = ch.ranks[n.id] || 0, can = canLearn(ch, n);
-      detail = `<div class="detail"><div class="grow"><b>${esc(n.name)}</b> <span style="color:var(--muted)">(${r}/${n.maxRank})</span><br>${esc(n.desc)}</div>
+      const b = c.branches[n.branch];
+      const kind = { stat: "Stat", empower: "Empowered skill", attack: "New attack", mastery: "Mastery", talent: "Talent", keystone: "Keystone", legend: "Legendary" }[kindOf(n)];
+      detail = `<div class="detail" style="--bc:${b ? STAT_COLOR[b.stat] : "#ffae2b"}"><span class="d-sig">${glyph(n, b?.stat)}</span><div class="grow"><b>${esc(n.name)}</b> <span class="d-kind">${kind}${n.maxRank > 1 ? ` · rank ${r}/${n.maxRank}` : r ? " · learned" : ""}</span><br>${esc(n.desc)}</div>
         <button class="btn primary small" data-act="learn" ${can.ok ? "" : "disabled"}>${can.ok ? `Learn (${n.cost || 1} point${(n.cost || 1) > 1 ? "s" : ""})` : can.why}</button></div>`;
     }
-    return `<div class="slots">${slots}<span class="pts">${ch.skillPoints} skill point${ch.skillPoints === 1 ? "" : "s"}</span></div>
+    return `<div class="slots">${slots}<span class="pts ${ch.skillPoints ? "has" : ""}"><b>${ch.skillPoints}</b> skill point${ch.skillPoints === 1 ? "" : "s"}</span></div>
       ${this.pickSlot !== undefined ? `<div class="empty-note">Choose an attack for slot ${this.pickSlot + 1}:</div>${picker}` : `<div class="empty-note" style="margin-top:-6px">Tap a slot to swap in an attack you've unlocked. You earn 1 point every level.</div>`}
       ${tree6}${legend}${detail}`;
   }
@@ -250,7 +276,7 @@ export class Menus {
   bindSkills() {
     const ch = this.game.char;
     this.on("[data-node]", (el) => { this.selNode = el.dataset.node; this.openPause("skills"); });
-    this.on("[data-act=learn]", () => { learn(ch, this.selNode); this.openPause("skills"); });
+    this.on("[data-act=learn]", () => { if (learn(ch, this.selNode)) this.flareNode = this.selNode; this.openPause("skills"); });
     this.on("[data-slot]", (el) => { const i = +el.dataset.slot; this.pickSlot = this.pickSlot === i ? undefined : i; this.openPause("skills"); });
     this.on("[data-pick]", (el) => { equipAbility(ch, this.pickSlot, el.dataset.pick); this.pickSlot = undefined; this.openPause("skills"); });
   }
