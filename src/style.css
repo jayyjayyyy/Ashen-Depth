@@ -83,6 +83,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .act, .potion { position: absolute; padding: 0; background: none; border: 0; overflow: visible; }
 .act .face, .potion .face {
   position: absolute; inset: 0; border-radius: 50%;
+  /* Lifted off the floor: a dark drop shadow plus a soft colored underglow. */
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.8), 0 2px 22px color-mix(in srgb, var(--hero) 60%, transparent);
   transition: transform 0.16s cubic-bezier(0.22, 0.9, 0.28, 1);
 }
 .dial { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -95,7 +97,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .ability.legend { --hero: #ffae2b; --accent: #fff0c0; width: 70px; height: 70px; right: 108px; bottom: 188px; }
 .ability.legend .plate { max-width: 140px; }
 .ability.legend.none { display: none; }
-.ability.legend .face { box-shadow: 0 0 16px #ffae2b88, 0 0 0 2px #ffcf6a inset; border-radius: 50%; }
+.ability.legend .face { box-shadow: 0 5px 10px rgba(0, 0, 0, 0.75), 0 0 22px #ffae2bbb, 0 0 0 2px #ffcf6a inset; border-radius: 50%; }
 .act .glow, .potion .glow {
   position: absolute; inset: -12%; border-radius: 50%; pointer-events: none; opacity: 0;
   background: radial-gradient(circle, transparent 54%, color-mix(in srgb, var(--accent) 72%, var(--hero)) 72%, transparent 82%);
@@ -104,20 +106,27 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .potion .glow { opacity: 0.7; }
 .act.ready .glow { animation: readyPulse 1.5s ease-in-out infinite; }
 @keyframes readyPulse {
-  0%, 100% { opacity: 0.18; transform: scale(0.96); }
-  50% { opacity: 1; transform: scale(1.04); }
+  0%, 100% { opacity: 0.35; transform: scale(0.97); }
+  50% { opacity: 1; transform: scale(1.07); }
 }
+/* A ready ability's icon brightens with the pulse. */
+.ability.ready .ic svg { animation: icReady 1.5s ease-in-out infinite; }
+@keyframes icReady { 50% { filter: drop-shadow(0 1.5px 0 #0a0605) drop-shadow(0 0 1.2px #0a0605) drop-shadow(0 0 1.2px #0a0605) drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 75%, var(--hero))); } }
+@media (prefers-reduced-motion: reduce) { .act.ready .glow { animation: none; opacity: 0.7; } .ability.ready .ic svg { animation: none; } }
 .act .ic, .potion .ic {
   position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; pointer-events: none;
-  color: color-mix(in srgb, var(--accent) 70%, var(--hero));
+  color: color-mix(in srgb, var(--accent) 88%, #fff);
 }
 .act .ic svg, .potion .ic svg {
-  width: 62%; height: 62%; overflow: visible; shape-rendering: geometricPrecision;
+  width: 76%; height: 76%; overflow: visible; shape-rendering: geometricPrecision;
+  /* Dark outline for contrast against the core, then a bright glow in the hero color. */
   filter:
-    drop-shadow(0 0.6px 0 #120c0a)
-    drop-shadow(0 0 3px color-mix(in srgb, var(--hero) 80%, var(--accent)));
+    drop-shadow(0 1.5px 0 #0a0605)
+    drop-shadow(0 0 1.2px #0a0605)
+    drop-shadow(0 0 1.2px #0a0605)
+    drop-shadow(0 0 7px color-mix(in srgb, var(--hero) 75%, var(--accent)));
 }
-#btn-attack .ic svg { width: 66%; height: 66%; }
+#btn-attack .ic svg { width: 78%; height: 78%; }
 .potion .ic svg { width: 68%; height: 68%; }
 .act .flash {
   position: absolute; inset: 0; border-radius: 50%; z-index: 3; pointer-events: none; opacity: 0;
@@ -147,7 +156,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 }
 .act .cdt:empty { display: none; }
 .ability .cdt { font-size: 16px; }
-.act.cooling .ic { opacity: 0.5; transition: opacity 0.2s ease; }
+.act.cooling .ic { opacity: 0.55; transition: opacity 0.2s ease; }
 .ability.nomp .ic { opacity: 0.4; }
 #btn-attack.held .face, .ability:active .face, .potion:active .face { transform: scale(0.9); transition-duration: 0.07s; }
 #btn-attack.held .flash, .ability:active .flash { animation: btnflash 0.22s ease-out; }

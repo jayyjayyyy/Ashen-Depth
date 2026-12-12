@@ -40,7 +40,7 @@ export function paintDial(canvas, { hero = "#b8312f", accent = "#e8e2d0", sweep 
   const accentC = dim ? mixHex(accent, "#d5dbe6", 0.58) : accent;
   const cx = css / 2;
   const cy = css / 2;
-  const rimW = Math.max(3.25, css * 0.078);
+  const rimW = Math.max(3.75, css * 0.094);
   const outer = css / 2 - 0.75;
   const mid = outer - rimW / 2;
   const inner = outer - rimW;
@@ -49,8 +49,8 @@ export function paintDial(canvas, { hero = "#b8312f", accent = "#e8e2d0", sweep 
   // when the cooldown repaints every frame.
   const halo = ctx.createRadialGradient(cx, cy, inner * 0.72, cx, cy, outer + css * 0.06);
   halo.addColorStop(0, rgba(heroC, 0));
-  halo.addColorStop(0.72, rgba(heroC, dim ? 0.05 : 0.12));
-  halo.addColorStop(1, rgba(heroC, dim ? 0.2 : 0.55));
+  halo.addColorStop(0.72, rgba(heroC, dim ? 0.05 : 0.2));
+  halo.addColorStop(1, rgba(heroC, dim ? 0.2 : 0.85));
   ctx.beginPath();
   ctx.arc(cx, cy, outer + css * 0.04, 0, Math.PI * 2);
   ctx.fillStyle = halo;
@@ -58,11 +58,11 @@ export function paintDial(canvas, { hero = "#b8312f", accent = "#e8e2d0", sweep 
 
   const rim = ctx.createConicGradient(-0.7, cx, cy);
   rim.addColorStop(0, mixHex("#1a100c", heroC, 0.35));
-  rim.addColorStop(0.16, accentC);
+  rim.addColorStop(0.16, mixHex(accentC, "#ffffff", 0.35));
   rim.addColorStop(0.34, mixHex(heroC, "#2a160f", 0.25));
   rim.addColorStop(0.52, heroC);
   rim.addColorStop(0.7, mixHex("#120c0a", accentC, 0.28));
-  rim.addColorStop(0.86, accentC);
+  rim.addColorStop(0.86, mixHex(accentC, "#ffffff", 0.25));
   rim.addColorStop(1, mixHex("#1a100c", heroC, 0.4));
   ctx.beginPath();
   ctx.arc(cx, cy, mid, 0, Math.PI * 2);
@@ -77,10 +77,18 @@ export function paintDial(canvas, { hero = "#b8312f", accent = "#e8e2d0", sweep 
   ctx.strokeStyle = "rgba(8,5,4,0.9)";
   ctx.stroke();
 
+  // Bright outer edge on the rim so the button's silhouette pops off the floor.
+  ctx.beginPath();
+  ctx.arc(cx, cy, outer - rimW * 0.12, Math.PI * 0.95, Math.PI * 1.85);
+  ctx.lineWidth = Math.max(1, css * 0.018);
+  ctx.strokeStyle = rgba(mixHex(accentC, "#ffffff", 0.5), dim ? 0.25 : 0.75);
+  ctx.stroke();
+
   const core = ctx.createRadialGradient(cx - inner * 0.28, cy - inner * 0.34, inner * 0.05, cx, cy + inner * 0.1, inner * 1.05);
-  core.addColorStop(0, mixHex(accentC, "#5a4034", 0.28));
-  core.addColorStop(0.5, mixHex(heroC, "#140c0a", 0.45));
-  core.addColorStop(1, "#0c0908");
+  // Brighter, more saturated core so the button reads as a lit gem, not a dark hole.
+  core.addColorStop(0, mixHex(accentC, heroC, 0.45));
+  core.addColorStop(0.45, mixHex(heroC, "#140c0a", dim ? 0.55 : 0.28));
+  core.addColorStop(1, mixHex(heroC, "#080605", 0.82));
   ctx.beginPath();
   ctx.arc(cx, cy, inner - 0.4, 0, Math.PI * 2);
   ctx.fillStyle = core;
@@ -110,13 +118,13 @@ export function paintDial(canvas, { hero = "#b8312f", accent = "#e8e2d0", sweep 
 
   ctx.beginPath();
   ctx.ellipse(cx - inner * 0.08, cy - inner * 0.42, inner * 0.42, inner * 0.24, -0.2, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255,248,240,0.16)";
+  ctx.fillStyle = "rgba(255,248,240,0.24)";
   ctx.fill();
 
   ctx.beginPath();
   ctx.arc(cx, cy, inner - 0.8, 0, Math.PI * 2);
   ctx.lineWidth = Math.max(1, css * 0.014);
-  ctx.strokeStyle = "rgba(255,244,230,0.2)";
+  ctx.strokeStyle = "rgba(255,244,230,0.34)";
   ctx.stroke();
 
   if (sweep > 0.004) {
