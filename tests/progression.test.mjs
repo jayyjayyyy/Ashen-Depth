@@ -1,4 +1,4 @@
-import { newCharacter, gainXp, computeStats, learn, xpToNext, equipAbility, availableAbilities, equipItem } from "../src/game/progression.js";
+import { newCharacter, gainXp, computeStats, learn, xpToNext, equipAbility, availableAbilities, equipItem, legendarySkill, migrateLegendarySlot } from "../src/game/progression.js";
 import { CLASS_ORDER, skillTree, LEGENDARY_COST } from "../src/data/classes.js";
 import { ABILITIES } from "../src/data/abilities.js";
 import { makeItem, SUMMONS, traitText, upgradeCost, upgradeItem, MAX_UPGRADE, itemName } from "../src/data/items.js";
@@ -13,7 +13,9 @@ for (const id of CLASS_ORDER) {
   const st = newCharacter(id);
   check(st.slots.length === 3 && st.slots.every((a) => ABILITIES[a]), `${id}: 3 valid starting abilities`);
   const tree = skillTree(id);
-  check(tree.length === (id === "mage" ? 23 : 22), `${id}: tree node count`);
+  check(tree.length === (id === "mage" ? 44 : 43), `${id}: tree node count (6 branches x 7 + legendary)`);
+  check(new Set(tree.filter((n) => n.unlock && !n.legendary).map((n) => n.unlock)).size === tree.filter((n) => n.unlock && !n.legendary).length, `${id}: every branch unlocks a different attack`);
+  check(tree.filter((n) => n.unlock).every((n) => ABILITIES[n.unlock]?.effects?.length), `${id}: every unlocked attack exists`);
   for (const n of tree.filter((x) => x.tier === 6 || x.tier === 7)) check(n.talent && n.talent.value > 0 && n.desc && n.name, `${id}: talent ${n.id} is defined`);
   for (const n of tree) {
     if (n.unlock) check(!!ABILITIES[n.unlock], `${id}: unlock ${n.unlock} exists`);
@@ -58,9 +60,12 @@ for (const id of CLASS_ORDER) {
   st.skillPoints = 2;
   check(!learn(st, "L"), `${id}: legendary needs 3 points`);
   st.skillPoints = 4;
-  check(learn(st, "L") && st.skillPoints === 1 && availableAbilities(st).includes(L.unlock), `${id}: legendary costs 3 points and unlocks ${L.unlock}`);
+  check(learn(st, "L") && st.skillPoints === 1 && legendarySkill(st) === L.unlock, `${id}: legendary costs 3 points and unlocks ${L.unlock}`);
   check(!learn(st, "L"), `${id}: legendary is learned once`);
-  check(equipAbility(st, 0, L.unlock), `${id}: legendary equips`);
+  check(!availableAbilities(st).includes(L.unlock) && !equipAbility(st, 0, L.unlock), `${id}: legendary has its own button, not an ability slot`);
+  const old = { ...st, slots: [L.unlock, ...st.slots.slice(1)] };
+  migrateLegendarySlot(old);
+  check(!old.slots.includes(L.unlock) && old.slots.every((a) => ABILITIES[a]) && new Set(old.slots).size === 3, `${id}: old saves move the legendary out of its slot`);
 }
 // Mage Arcana capstone: Astral Aegis comes after the keystone and equips like any other unlock.
 {
@@ -263,6 +268,25 @@ for (const id of ["deathknight", "jester", "ranger", "archer"]) check(!!PASSIVES
   check(ELITE_IDS.length === 4 && eliteChance(1) > 0 && eliteChance(50) <= 0.2, "elite odds");
 }
 
+// New branches 4-6: Attack, Lifesteal and Cooldown stats, capped.
+{
+  const st = newCharacter("samurai");
+  st.skillPoints = 200;
+  const tree = skillTree("samurai");
+  const lsBranch = tree.find((n) => n.tier === 1 && n.stats.lifesteal).branch;
+  const cdBranch = tree.find((n) => n.tier === 1 && n.stats.cdr).branch;
+  const base = computeStats(st);
+  if (!(base.lifesteal === 0 && base.cdr === 0)) { check(false, "lifesteal/cdr start at 0"); }
+  for (const b of [lsBranch, cdBranch]) for (let t = 1; t <= 7; t++) while (learn(st, `${b}-${t}`));
+  const s2 = computeStats(st);
+  const ok = s2.lifesteal > 0 && s2.lifesteal <= 15 && s2.cdr > 0 && s2.cdr <= 40 && s2.talents.feast && s2.talents.overcharge && s2.talents.critLeech && s2.talents.flow;
+  check(ok, `new branch stats/talents (lifesteal ${s2.lifesteal}, cdr ${s2.cdr})`);
+  // A Mastery in a new branch also opens the legendary.
+  const st3 = newCharacter("ranger"); st3.skillPoints = 30;
+  for (let t = 1; t <= 5; t++) while (learn(st3, `4-${t}`));
+  const okL = learn(st3, "L") && legendarySkill(st3) === "call_of_the_wild";
+  check(okL, "a new-branch Mastery opens the legendary");
+}
+
 console.log(fails ? `progression: ${fails} failures` : `progression: all checks passed (${CLASS_ORDER.length} classes)`);
 process.exit(fails ? 1 : 0);
-

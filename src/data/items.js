@@ -197,12 +197,18 @@ export function makeItem(rng, slot, rarity, floor, classId = null) {
 // Legendary is 75% of the previous weight. The removed weight was added to epic, so a
 // drop is still just as likely and only the top tier is thinner. Common and rare are unchanged.
 // Previous legendary — mob 0.5/8, chest 4/28, mini 3/23, boss 10/40 (shallow/deep).
-const LOOT_TABLES = {
+// Legendary is then cut by another 3% (LEGENDARY_RATE), moved to epic the same way.
+export const LEGENDARY_RATE = 0.97;
+const LOOT_TABLES_BASE = {
   mob:   { shallow: { common: 70, rare: 26, epic: 3.625, legendary: 0.375 }, deep: { common: 22, rare: 44, epic: 28, legendary: 6 } },
   chest: { shallow: { common: 15, rare: 60, epic: 22, legendary: 3 },        deep: { common: 0, rare: 22, epic: 57, legendary: 21 } },
   mini:  { shallow: { common: 0, rare: 75, epic: 22.75, legendary: 2.25 },   deep: { common: 0, rare: 25, epic: 57.75, legendary: 17.25 } },
   boss:  { shallow: { common: 0, rare: 50, epic: 42.5, legendary: 7.5 },     deep: { common: 0, rare: 8, epic: 62, legendary: 30 } },
 };
+const LOOT_TABLES = Object.fromEntries(Object.entries(LOOT_TABLES_BASE).map(([src, t]) => [src, Object.fromEntries(Object.entries(t).map(([depth, w]) => {
+  const cut = w.legendary * (1 - LEGENDARY_RATE);
+  return [depth, { ...w, legendary: w.legendary - cut, epic: w.epic + cut }];
+}))]));
 export const DEEPEST_LOOT_FLOOR = 25;
 
 // How far along the shallow → deep blend a floor is (0 to 1).
@@ -235,9 +241,11 @@ export function makeLoot(rng, floor, source = "mob", rarity = rollRarity(rng, fl
 // Overall loot rate: every chance-based gear drop (regular enemies and the bonus mythic/epic
 // rolls) is multiplied by this. 0.97 = 3% less loot than before.
 export const LOOT_RATE = 0.97;
+// Regular enemies drop gear 15% less often on top of that, so it isn't raining items.
+export const GEAR_DROP_RATE = 0.85;
 
 // Chance a regular enemy drops gear at all.
-export function mobDropChance(floor) { return Math.min(0.16, 0.05 + floor * 0.004) * LOOT_RATE; }
+export function mobDropChance(floor) { return Math.min(0.16, 0.05 + floor * 0.004) * LOOT_RATE * GEAR_DROP_RATE; }
 
 export function randomSlot(rng) {
   return pick(rng, ["weapon", "armor", "accessory"]);
@@ -339,7 +347,7 @@ export function rollBonusRarity(rng, source, floor) {
 
 // When a golden enemy drops gear, chance it is legendary. The rest of that gear is epic.
 // 75% of the previous 30%; the freed share stays epic. (The kill is still 50% gear / 50% skill points.)
-export const GOLDEN_LEGENDARY_CHANCE = 0.3 * 0.75;
+export const GOLDEN_LEGENDARY_CHANCE = 0.3 * 0.75 * LEGENDARY_RATE;
 
 // Each Ashmonger offer: chance it is legendary. The rest is epic.
 // 75% of the previous 35%; the freed share stays epic.

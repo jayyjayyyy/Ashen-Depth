@@ -1,4 +1,4 @@
-import { CLASSES, skillTree } from "../data/classes.js";
+import { CLASSES, skillTree, STAT_CAP, LEGENDARY_IDS } from "../data/classes.js";
 import { KINDLINGS, activeKindle, soulBuffs } from "./runmods.js";
 import { canEquip } from "../data/items.js";
 import { difficulty } from "../data/difficulty.js";
@@ -65,7 +65,7 @@ export function computeStats(st, buffs = []) {
   const L = st.level - 1;
   const s = {
     hp: c.base.hp + 9 * L, mp: c.base.mp + 5 * L, atk: c.base.atk + 1.4 * L,
-    def: c.base.def + 0.6 * L, crit: c.base.crit, speed: c.base.speed,
+    def: c.base.def + 0.6 * L, crit: c.base.crit, speed: c.base.speed, lifesteal: 0, cdr: 0,
   };
   let atkPct = 0;
   s.talents = {};
@@ -91,6 +91,8 @@ export function computeStats(st, buffs = []) {
     if (m.crit) s.crit += m.crit;
     if (m.def) s.def += m.def;
     if (m.speed) s.speed += m.speed;
+    if (m.lifesteal) s.lifesteal += m.lifesteal;
+    if (m.cdr) s.cdr += m.cdr;
     if (m.atkMul) atkMul *= m.atkMul;
     if (m.hpMul) hpMul *= m.hpMul;
     if (m.defMul) defMul *= m.defMul;
@@ -103,6 +105,8 @@ export function computeStats(st, buffs = []) {
   s.hp *= mods.hpMul; s.mp *= mods.mpMul; s.atk *= mods.atkMul; s.def *= mods.defMul; s.speed *= mods.speedMul; s.crit += mods.crit;
   s.mods = mods;
   s.crit = Math.max(0, Math.min(s.crit, 80));
+  s.lifesteal = Math.max(0, Math.min(s.lifesteal || 0, STAT_CAP.lifesteal));
+  s.cdr = Math.max(0, Math.min(s.cdr || 0, STAT_CAP.cdr));
   s.speed = Math.max(c.base.speed * 0.6, Math.min(s.speed, c.base.speed + 4.5));
   // Mythic drawbacks can push stats down, but never to nothing.
   s.hp = Math.max(30, s.hp); s.mp = Math.max(10, s.mp); s.def = Math.max(-15, s.def); s.atk = Math.max(3, s.atk);
@@ -121,7 +125,7 @@ export function canLearn(st, node) {
   const r = st.ranks[node.id] || 0;
   if (r >= node.maxRank) return { ok: false, why: "Maxed" };
   if (node.legendary) {
-    if (![0, 1, 2].some((b) => st.ranks[`${b}-5`] > 0)) return { ok: false, why: "Learn a Mastery first" };
+    if (!CLASSES[st.classId].branches.some((_, b) => st.ranks[`${b}-5`] > 0)) return { ok: false, why: "Learn a Mastery first" };
     if (st.skillPoints < node.cost) return { ok: false, why: `Needs ${node.cost} points` };
     return { ok: true };
   }
@@ -145,8 +149,26 @@ export function learn(st, nodeId) {
   return true;
 }
 
+// Attacks that can go in the three ability slots. The legendary skill has its own button.
 export function availableAbilities(st) {
-  return [...CLASSES[st.classId].abilities, ...st.unlocked];
+  return [...CLASSES[st.classId].abilities, ...st.unlocked.filter((id) => !LEGENDARY_IDS.has(id))];
+}
+
+// The class's legendary skill, once learned (it lives on its own button).
+export function legendarySkill(st) {
+  const id = CLASSES[st.classId]?.legendary;
+  return id && st.unlocked.includes(id) ? id : null;
+}
+
+// Older saves kept the legendary skill in an ability slot. Move it to its own button
+// and put the first free attack back in that slot.
+export function migrateLegendarySlot(st) {
+  if (!st?.slots) return;
+  st.slots.forEach((id, i) => {
+    if (!LEGENDARY_IDS.has(id)) return;
+    const free = availableAbilities(st).find((a) => !st.slots.includes(a));
+    st.slots[i] = free || CLASSES[st.classId].abilities[i];
+  });
 }
 
 export function equipAbility(st, slot, abilityId) {

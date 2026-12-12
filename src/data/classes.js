@@ -1,11 +1,15 @@
 import { ABILITIES } from "./abilities.js";
 
-// Stats: hp, mp, atk, def, crit (%), speed (units/sec).
-// Every class: one basic attack + 3 starting abilities. Each skill tree branch
+// Stats: hp, mp, atk, def, crit (%), speed (units/sec), lifesteal (% of damage healed),
+// cdr (% shorter ability cooldowns). Lifesteal and cdr start at 0 and come from the tree.
+// Every class: one basic attack + 3 starting abilities. Each of the 6 skill tree branches
 // boosts one stat and unlocks one new attack that can be swapped into an ability slot.
+// Branches 1-3 are the originals; 4-6 (Attack, Lifesteal, Cooldown) were added later.
 
-export const STAT_LABEL = { hp: "Health", mp: "MP", atk: "Attack", def: "Defense", crit: "Crit chance", speed: "Speed" };
-const STAT_STEP = { hp: 14, mp: 12, atk: 1.5, def: 3, crit: 3, speed: 0.3 };
+export const STAT_LABEL = { hp: "Health", mp: "MP", atk: "Attack", def: "Defense", crit: "Crit chance", speed: "Speed", lifesteal: "Lifesteal", cdr: "Cooldown reduction" };
+const STAT_STEP = { hp: 14, mp: 12, atk: 1.5, def: 3, crit: 3, speed: 0.3, lifesteal: 0.6, cdr: 1.5 };
+// Caps so stacking a branch can't break the game.
+export const STAT_CAP = { lifesteal: 15, cdr: 40 };
 
 export const CLASSES = {
   samurai: {
@@ -17,6 +21,9 @@ export const CLASSES = {
       { name: "Way of the Blade", stat: "crit", upgrade: "whirlwind_cut", unlock: "crescent_moon" },
       { name: "Way of the Wind", stat: "speed", upgrade: "riposte", unlock: "wind_blade" },
       { name: "Way of the Spirit", stat: "hp", upgrade: "focus_stance", unlock: "thousand_cuts" },
+      { name: "Way of the Sword", stat: "atk", upgrade: "katana_slash", unlock: "iaido_draw" },
+      { name: "Way of Blood", stat: "lifesteal", upgrade: "riposte", unlock: "blood_oath" },
+      { name: "Way of the Petal", stat: "cdr", upgrade: "whirlwind_cut", unlock: "petal_storm" },
     ],
     legendary: "heavenly_severance",
   },
@@ -30,6 +37,9 @@ export const CLASSES = {
       { name: "Pyromancy", stat: "crit", upgrade: "fireball", unlock: "meteor" },
       { name: "Stormcalling", stat: "def", upgrade: "frost_nova", unlock: "chain_lightning" },
       { name: "Arcana", stat: "mp", upgrade: "blink", unlock: "arcane_shield" },
+      { name: "Frostweaving", stat: "atk", upgrade: "arcane_bolt", unlock: "ice_lance" },
+      { name: "Chronomancy", stat: "cdr", upgrade: "frost_nova", unlock: "time_warp" },
+      { name: "Void", stat: "lifesteal", upgrade: "fireball", unlock: "arcane_orb" },
     ],
     legendary: "cataclysm",
   },
@@ -42,6 +52,9 @@ export const CLASSES = {
       { name: "Bulwark", stat: "def", upgrade: "iron_wall", unlock: "war_cry" },
       { name: "Vanguard", stat: "hp", upgrade: "shield_bash", unlock: "juggernaut_charge" },
       { name: "Ruin", stat: "crit", upgrade: "ground_slam", unlock: "earthsplitter" },
+      { name: "Crusader", stat: "atk", upgrade: "greatsword_cleave", unlock: "consecrate" },
+      { name: "Warden", stat: "cdr", upgrade: "shield_bash", unlock: "shield_throw" },
+      { name: "Warlord", stat: "lifesteal", upgrade: "iron_wall", unlock: "challenge" },
     ],
     legendary: "titans_wrath",
   },
@@ -54,6 +67,9 @@ export const CLASSES = {
       { name: "Marksman", stat: "crit", upgrade: "multishot", unlock: "piercing_shot" },
       { name: "Skirmisher", stat: "def", upgrade: "evasive_roll", unlock: "eagle_eye" },
       { name: "Demolition", stat: "mp", upgrade: "rain_of_arrows", unlock: "explosive_arrow" },
+      { name: "Frostfletcher", stat: "atk", upgrade: "arrow_shot", unlock: "frost_arrow" },
+      { name: "Trickshot", stat: "cdr", upgrade: "rain_of_arrows", unlock: "sentry" },
+      { name: "Huntsman", stat: "lifesteal", upgrade: "evasive_roll", unlock: "grapple_arrow" },
     ],
     legendary: "starfall_barrage",
   },
@@ -66,6 +82,9 @@ export const CLASSES = {
       { name: "Sleight of Hand", stat: "crit", upgrade: "knife_fan", unlock: "wild_card", card: "ace" },
       { name: "Acrobatics", stat: "speed", upgrade: "smoke_and_mirrors", unlock: "confetti_cannon", card: "mirror" },
       { name: "Showstopper", stat: "hp", upgrade: "jack_in_the_box", unlock: "grand_finale", card: "encore" },
+      { name: "Knife Juggler", stat: "atk", upgrade: "juggled_dagger", unlock: "blade_carousel" },
+      { name: "Slapstick", stat: "cdr", upgrade: "smoke_and_mirrors", unlock: "pie_in_the_face" },
+      { name: "Dark Carnival", stat: "lifesteal", upgrade: "knife_fan", unlock: "trapdoor" },
     ],
     legendary: "curtain_call",
   },
@@ -78,6 +97,9 @@ export const CLASSES = {
       { name: "Blood", stat: "hp", upgrade: "blood_boil", unlock: "soul_reaper" },
       { name: "Unholy", stat: "crit", upgrade: "death_grip", unlock: "army_of_the_dead" },
       { name: "Bone", stat: "def", upgrade: "bone_armor", unlock: "death_coil" },
+      { name: "Frost", stat: "atk", upgrade: "runeblade_strike", unlock: "remorseless_winter" },
+      { name: "Plague", stat: "cdr", upgrade: "blood_boil", unlock: "plague_strike" },
+      { name: "Grave", stat: "lifesteal", upgrade: "death_grip", unlock: "corpse_explosion" },
     ],
     legendary: "lichs_dominion",
   },
@@ -90,6 +112,9 @@ export const CLASSES = {
       { name: "Beastmaster", stat: "hp", upgrade: "call_wolf", unlock: "alpha_pack" },
       { name: "Trapper", stat: "def", upgrade: "snare_trap", unlock: "venom_blades", mastery: "spike_trap" },
       { name: "Wayfinder", stat: "speed", upgrade: "healing_herbs", unlock: "hunters_volley", mastery: "smoke_bomb" },
+      { name: "Bladedancer", stat: "atk", upgrade: "twin_blades", unlock: "blade_flurry" },
+      { name: "Packleader", stat: "cdr", upgrade: "call_wolf", unlock: "pounce" },
+      { name: "Thornguard", stat: "lifesteal", upgrade: "snare_trap", unlock: "thornwall" },
     ],
     legendary: "call_of_the_wild",
   },
@@ -138,6 +163,18 @@ export const TALENTS = {
     t6: { key: "thorns", per: (b) => +(0.15 + b.def * 0.02).toFixed(3), desc: (v) => `Melee attackers take ${Math.round(v * 100)}% of the damage they deal back, per rank` },
     t7: { key: "bulwark", value: 1, desc: () => "Every 6s, the next hit you take is halved" },
   },
+  atk: {
+    t6: { key: "execute", per: (b) => +(0.07 + b.atk / 400).toFixed(3), desc: (v) => `+${Math.round(v * 100)}% damage per rank to enemies below 35% health` },
+    t7: { key: "rampage", value: 0.04, desc: () => "Each kill gives +4% damage for 6s, stacking up to 5 times" },
+  },
+  lifesteal: {
+    t6: { key: "critLeech", per: (b) => +(0.02 + b.crit / 1000).toFixed(3), desc: (v) => `Critical hits steal an extra ${(v * 100).toFixed(1)}% of their damage as health per rank` },
+    t7: { key: "feast", value: 0.03, desc: () => "Every kill heals you for 3% of your max health" },
+  },
+  cdr: {
+    t6: { key: "flow", per: (b) => +(0.25 + b.mp / 400).toFixed(2), desc: (v) => `Using an ability takes ${v.toFixed(2)}s off your other abilities' cooldowns per rank` },
+    t7: { key: "overcharge", value: 0.5, desc: () => "Every 4th ability you use deals +50% damage" },
+  },
   mp: {
     t6: { key: "mpRegen", per: (b) => +(0.15 + b.mp * 0.001).toFixed(2), desc: (v) => `+${Math.round(v * 100)}% MP regeneration per rank` },
     t7: { key: "echo", value: 0.2, desc: () => "Abilities have a 20% chance to refund their MP and come back twice as fast" },
@@ -146,22 +183,30 @@ export const TALENTS = {
 
 // Each class names its talents its own way: [tier 6, tier 7] for each branch stat.
 const TALENT_NAMES = {
-  samurai: { crit: ["Keen Edge", "Bloodletting"], speed: ["Wind Step", "Momentum"], hp: ["Second Wind", "Last Stand"] },
-  mage: { crit: ["Searing Focus", "Soul Siphon"], def: ["Frost Armor", "Ward"], mp: ["Mana Flow", "Arcane Echo"] },
-  knight: { def: ["Spiked Plate", "Unbreakable"], hp: ["Iron Constitution", "Last Stand"], crit: ["Crushing Blows", "Battle Thirst"] },
-  archer: { crit: ["Deadeye", "Predator's Instinct"], def: ["Barbed Leathers", "Hunter's Guard"], mp: ["Steady Breath", "Echoing Shot"] },
-  jester: { crit: ["Sharp Wit", "Encore"], speed: ["Pratfall", "Showtime"], hp: ["Bounce Back", "Final Act"] },
-  deathknight: { hp: ["Dark Vitality", "Undying Will"], crit: ["Runic Edge", "Soul Feast"], def: ["Bone Spikes", "Frozen Bulwark"] },
-  ranger: { hp: ["Forager", "Wild Resilience"], def: ["Thorned Hide", "Ironbark"], speed: ["Light Feet", "Hunt's Rhythm"] },
+  samurai: { crit: ["Keen Edge", "Bloodletting"], speed: ["Wind Step", "Momentum"], hp: ["Second Wind", "Last Stand"],
+    atk: ["Killing Intent", "Hundred Victories"], lifesteal: ["Crimson Edge", "Blood Feast"], cdr: ["Flowing Petals", "Blossom Burst"] },
+  mage: { crit: ["Searing Focus", "Soul Siphon"], def: ["Frost Armor", "Ward"], mp: ["Mana Flow", "Arcane Echo"],
+    atk: ["Shatter Point", "Glacial Rampage"], lifesteal: ["Void Hunger", "Void Feast"], cdr: ["Quickened Mind", "Time Loop"] },
+  knight: { def: ["Spiked Plate", "Unbreakable"], hp: ["Iron Constitution", "Iron Resolve"], crit: ["Crushing Blows", "Battle Thirst"],
+    atk: ["Smite the Weak", "Holy Fervor"], lifesteal: ["Warlord's Grip", "Spoils of War"], cdr: ["Drilled Tactics", "Shield Rhythm"] },
+  archer: { crit: ["Deadeye", "Predator's Instinct"], def: ["Barbed Leathers", "Hunter's Guard"], mp: ["Steady Breath", "Echoing Shot"],
+    atk: ["Finishing Shot", "Killing Spree"], lifesteal: ["Blood Arrows", "Trophy Hunter"], cdr: ["Quick Draw", "Trick Shot"] },
+  jester: { crit: ["Sharp Wit", "Encore"], speed: ["Pratfall", "Showtime"], hp: ["Bounce Back", "Final Act"],
+    atk: ["Cruel Joke", "Standing Ovation"], lifesteal: ["Grinning Leech", "Feast of Fools"], cdr: ["Quick Gags", "Punchline"] },
+  deathknight: { hp: ["Dark Vitality", "Undying Will"], crit: ["Runic Edge", "Soul Feast"], def: ["Bone Spikes", "Frozen Bulwark"],
+    atk: ["Killing Frost", "Frozen Fury"], lifesteal: ["Grave Thirst", "Corpse Feast"], cdr: ["Rune Flow", "Pestilence"] },
+  ranger: { hp: ["Forager", "Wild Resilience"], def: ["Thorned Hide", "Ironbark"], speed: ["Light Feet", "Hunt's Rhythm"],
+    atk: ["Go for the Throat", "Bloodlust"], lifesteal: ["Bramble Leech", "Thorn Feast"], cdr: ["Pack Tactics", "Alpha's Call"] },
 };
 
-// Builds the tree (3 branches x 7 tiers) for a class.
+// Builds the tree (6 branches x 7 tiers) for a class.
 // Tier 1: stat (3 ranks) · Tier 2: empower a starting ability (2 ranks)
 // Tier 3: stat (3 ranks) · Tier 4: unlock a new attack · Tier 5: capstone (big stat + 10% attack)
 // Tier 6: talent (2 ranks, scales with the class's base stat) · Tier 7: keystone talent
 // Mage only: tier 8 of Arcana unlocks Astral Aegis.
 export const LEGENDARY_COST = 3;
 const treeCache = {};
+export const LEGENDARY_IDS = new Set(Object.values(CLASSES).map((c) => c.legendary).filter(Boolean));
 export function skillTree(classId) {
   return (treeCache[classId] ||= buildTree(classId));
 }
@@ -187,10 +232,11 @@ function buildTree(classId) {
     add(7, { name: n7, maxRank: 1, stats: {}, talent: { key: T.t7.key, value: T.t7.value }, desc: `Keystone: ${T.t7.desc()}.` });
   });
   // Legendary skill: one per class, below the tree. Costs 3 points and needs any branch's Mastery.
+  // It has its own button in battle, separate from the three ability slots.
   if (c.legendary) {
     const a = ABILITIES[c.legendary];
     nodes.push({ id: "L", branch: -1, tier: 0, legendary: true, cost: LEGENDARY_COST, name: a.name, maxRank: 1, stats: {}, unlock: c.legendary,
-      desc: `Legendary skill: ${a.desc} Equip it in an ability slot. Costs ${LEGENDARY_COST} skill points and needs any branch's Mastery.` });
+      desc: `Legendary skill: ${a.desc} It gets its own button next to your abilities. Costs ${LEGENDARY_COST} skill points and needs any branch's Mastery.` });
   }
   // Late Arcana spell. Other classes stay at seven tiers.
   if (classId === "mage") {
@@ -205,6 +251,6 @@ function buildTree(classId) {
 }
 
 function fmt(stat, v) {
-  if (stat === "crit") return `${+v.toFixed(1)}%`;
+  if (stat === "crit" || stat === "lifesteal" || stat === "cdr") return `${+v.toFixed(1)}%`;
   return `${+v.toFixed(1)}`;
 }

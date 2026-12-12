@@ -487,8 +487,19 @@ const ICONS = {
   `, "body"),
 };
 
+// The newer branch attacks borrow the closest existing illustration.
+const ICON_ALIAS = {
+  iaido_draw: "heavenly_severance", blood_oath: "focus_stance", petal_storm: "whirlwind_cut",
+  ice_lance: "piercing_shot", time_warp: "blink", arcane_orb: "arcane_bolt",
+  consecrate: "titans_wrath", shield_throw: "shield_bash", challenge: "war_cry",
+  frost_arrow: "explosive_arrow", sentry: "rain_of_arrows", grapple_arrow: "evasive_roll",
+  blade_carousel: "knife_fan", pie_in_the_face: "confetti_cannon", trapdoor: "jack_in_the_box",
+  remorseless_winter: "blood_boil", plague_strike: "soul_reaper", corpse_explosion: "army_of_the_dead",
+  blade_flurry: "venom_blades", pounce: "alpha_pack", thornwall: "spike_trap",
+};
+
 export function abilitySvg(id) {
-  return ICONS[id] || ICONS.katana_slash;
+  return ICONS[id] || ICONS[ICON_ALIAS[id]] || ICONS.katana_slash;
 }
 
 export function potionSvg(kind) {

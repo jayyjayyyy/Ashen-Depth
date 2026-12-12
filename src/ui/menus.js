@@ -204,7 +204,7 @@ export class Menus {
       <div class="potion-row">${VOLUME_LEVELS.map(([n, v]) => `<button class="btn small ${Math.abs(sfx.vol - v) < 0.01 ? "primary" : ""}" data-vol="${v}">${n}</button>`).join("")}</div>
       <div class="slot-label">Music & vibration</div>
       <div class="potion-row"><button class="btn small ${music.settings.music ? "primary" : ""}" data-music="music">Music: ${music.settings.music ? "On" : "Off"}</button><button class="btn small ${music.settings.vibrate ? "primary" : ""}" data-music="vibrate">Vibration: ${music.settings.vibrate ? "On" : "Off"}</button></div>
-      <p class="empty-note">Controls: left side of the screen to move, ⚔ to attack (hold), the three round buttons for abilities. Keyboard: WASD, Space, 1-3, Q/E potions, F interact, Tab menu${ch.classId === "jester" ? ", R play card" : ""}.</p>
+      <p class="empty-note">Controls: left side of the screen to move, ⚔ to attack (hold), the three round buttons for abilities, the gold button for your legendary skill. Keyboard: WASD, Space, 1-3, 4 legendary, Q/E potions, F interact, Tab menu${ch.classId === "jester" ? ", R play card" : ""}.</p>
       <p class="empty-note">Embers ✹ drop from enemies. Spend them at the trader's Reforge tab to upgrade your gear. If you die, the embers you picked up since your last rest stay on that floor until you get back to it.</p>
       ${CURSES[this.game.curse] ? `<p class="empty-note"><b>${esc(CURSES[this.game.curse].name)}:</b> ${esc(curseText(this.game.curse))}</p>` : ""}
       <p class="empty-note">The ash meter under your bars fills while you explore. When it's full an Ash Hunter comes for you. It pauses once you're in the boss room.</p>`;
@@ -226,13 +226,15 @@ export class Menus {
         return `<button class="node ${cls}" data-node="${n.id}"><span class="r">${r}/${n.maxRank}</span>${mark}${esc(n.name)}</button>`;
       }).join("");
       return `<div class="branch"><h4>${b.name}<small>${STAT_LABEL[b.stat]}</small></h4>${nodes}</div>`;
-    }).join("");
+    });
+    // Six branches: the three originals on top, the Attack / Lifesteal / Cooldown paths below.
+    const tree6 = `<div class="tree">${branches.slice(0, 3).join("")}</div><div class="tree-sep">More paths</div><div class="tree">${branches.slice(3).join("")}</div>`;
     // Legendary skill: its own node under the three branches.
     const L = tree.find((n) => n.legendary);
     const legend = L ? (() => {
       const r = ch.ranks[L.id] || 0, open = canLearn({ ...ch, skillPoints: 99 }, L).ok;
       const cls = ["legendary", r ? "learned max" : "", !r && open ? "open" : "", !r && !open ? "locked" : "", sel === L.id ? "sel" : ""].join(" ");
-      return `<button class="node ${cls}" data-node="${L.id}"><span class="r">${r ? "Learned" : `${L.cost} pts`}</span>${ABILITIES[L.unlock].icon} ${esc(L.name)} <small>· Legendary</small></button>`;
+      return `<button class="node ${cls}" data-node="${L.id}"><span class="r">${r ? "Learned" : `${L.cost} pts`}</span>${ABILITIES[L.unlock].icon} ${esc(L.name)} <small>· Legendary · own button</small></button>`;
     })() : "";
     let detail = "";
     if (sel) {
@@ -242,7 +244,7 @@ export class Menus {
     }
     return `<div class="slots">${slots}<span class="pts">${ch.skillPoints} skill point${ch.skillPoints === 1 ? "" : "s"}</span></div>
       ${this.pickSlot !== undefined ? `<div class="empty-note">Choose an attack for slot ${this.pickSlot + 1}:</div>${picker}` : `<div class="empty-note" style="margin-top:-6px">Tap a slot to swap in an attack you've unlocked. You earn 1 point every level.</div>`}
-      <div class="tree">${branches}</div>${legend}${detail}`;
+      ${tree6}${legend}${detail}`;
   }
 
   bindSkills() {
@@ -291,7 +293,7 @@ export class Menus {
       ${trading ? `<button class="btn small" data-act="sell">Sell ${sel.mythic ? `${mythicEmbers(sel)} ✹` : `${sellPrice(sel)}g`}</button>` : `<button class="btn small" data-act="drop">Drop</button>`}
       ${trading && breakdownSouls(sel) ? `<button class="btn small" data-act="breakdown">Break down · ${breakdownSouls(sel)} ◈</button>` : ""}
       <button class="btn primary small" data-act="equip" ${canEquip(ch.classId, sel) ? "" : "disabled"}>${canEquip(ch.classId, sel) ? "Equip" : "Can’t use"}</button></div>` : "";
-    const stats = ["hp", "mp", "atk", "def", "crit", "speed"].map((k) => `<span>${STAT_LABEL[k]}</span><span>${k === "crit" ? st[k].toFixed(1) + "%" : k === "speed" ? st[k].toFixed(2) : Math.round(st[k])}</span>`).join("");
+    const stats = ["hp", "mp", "atk", "def", "crit", "speed", "lifesteal", "cdr"].filter((k) => !((k === "lifesteal" || k === "cdr") && !st[k])).map((k) => `<span>${STAT_LABEL[k]}</span><span>${k === "crit" || k === "lifesteal" || k === "cdr" ? st[k].toFixed(1) + "%" : k === "speed" ? st[k].toFixed(2) : Math.round(st[k])}</span>`).join("");
     return `<div class="gear-grid"><div><div class="slot-label" style="margin-top:0">Equipped</div>${eq}<div class="slot-label">Stats</div><div class="stats-list">${stats}</div></div>
       <div><div class="slot-label" style="margin-top:0">Bag (${ch.inventory.length}/30)</div><div class="items">${bag}</div>${detail}</div></div>`;
   }

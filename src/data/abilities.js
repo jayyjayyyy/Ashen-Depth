@@ -5,9 +5,10 @@
 //   proj   { speed, mult, count, spread, pierce, range, radius (explodes), size, color, stun, slow, poison }
 //   aoe    { at: "self" | "target", radius, mult, delay, ticks, interval, stun, slow, root, poison, pull, drain, color }
 //   dash   { dist, back, mult (hits along the path), invuln, teleport, stun }
-//   buff   { duration, mods: { crit, def, atkMul, speed, hpRegen }, invisible, aura }
+//   buff   { duration, mods: { crit, def, atkMul, speed, hpRegen, lifesteal (%), cdr (%) }, invisible, aura }
 //          hpRegen is a fraction of max health each second. aura is a color: a ward that follows the caster.
-//   heal   { pct }
+//   heal   { pct } — a negative pct costs health instead (never below 1)
+// shatter (melee/proj): extra damage multiplier against enemies that are already slowed.
 //   summon { kind: "wolf" | "ghoul", count, duration }
 //   trap   { radius, mult, arm, life, root, stun }
 //   random { pool: [ability ids] }
@@ -136,6 +137,57 @@ export const ABILITIES = {
     effects: [{ type: "aoe", at: "self", radius: 4, mult: 0.3, slow: 2.5, color: 0x9a9a9a }, { type: "buff", duration: 2, mods: { speed: 1 }, invisible: true }] },
   alpha_pack: { name: "Alpha Pack", icon: "🐾", cd: 32, mp: 35, desc: "Two wolves fight beside you for 15s.",
     effects: [{ type: "summon", kind: "wolf", count: 2, duration: 15 }] },
+
+  // ---------------- Branches 4-6: one new attack per branch ----------------
+  // Samurai
+  iaido_draw: { name: "Iaido Draw", icon: "⚡", cd: 10, mp: 26, desc: "Sheathe, then flash through everything in a line, untouchable, with a heavy cut at the end.",
+    effects: [{ type: "dash", dist: 9, mult: 2.6, invuln: true, stun: 0.4 }, { type: "melee", range: 3.2, arc: 160, mult: 1.6, color: 0xfff1b0 }] },
+  blood_oath: { name: "Blood Oath", icon: "🩸", cd: 16, mp: 10, desc: "Swear on your own blood: lose 10% health, then deal +45% damage and steal life for 7s.",
+    effects: [{ type: "heal", pct: -0.1 }, { type: "buff", duration: 7, mods: { atkMul: 1.45, lifesteal: 6 }, aura: 0xd8202a }] },
+  petal_storm: { name: "Petal Storm", icon: "🌸", cd: 11, mp: 26, desc: "A storm of blade petals whirls around you for 3s, cutting everything close.",
+    effects: [{ type: "aoe", at: "self", radius: 4.2, mult: 0.55, ticks: 8, interval: 0.38, slow: 0.6, color: 0xffb8d0 }] },
+  // Mage
+  ice_lance: { name: "Ice Lance", icon: "❅", cd: 3, mp: 16, desc: "A piercing lance of ice that slows. Slowed enemies take a heavy shatter.",
+    effects: [{ type: "proj", speed: 26, mult: 1.9, pierce: true, range: 17, size: 0.35, slow: 2, shatter: 1.6, color: 0x9ae8ff }] },
+  time_warp: { name: "Time Warp", icon: "⌛", cd: 18, mp: 30, desc: "Bend time: nearby enemies crawl for 4s while you move faster and cast quicker.",
+    effects: [{ type: "aoe", at: "self", radius: 6.5, mult: 0.4, slow: 4, color: 0xd8c8ff }, { type: "buff", duration: 5, mods: { speed: 1.6, cdr: 30 }, aura: 0xd8c8ff }] },
+  arcane_orb: { name: "Arcane Orb", icon: "🔮", cd: 7, mp: 28, desc: "A slow orb that tears through every enemy in its path and steals life.",
+    effects: [{ type: "proj", speed: 9, mult: 2.4, pierce: true, range: 18, size: 0.7, drain: 0.06, color: 0xc89bff }] },
+  // Heavy Knight
+  consecrate: { name: "Consecrate", icon: "✠", cd: 14, mp: 24, desc: "Bless the ground around you: it burns enemies for 4s and heals you a little.",
+    effects: [{ type: "aoe", at: "self", radius: 4.6, mult: 0.6, ticks: 8, interval: 0.5, linger: true, color: 0xffe08a }, { type: "heal", pct: 0.08 }] },
+  shield_throw: { name: "Shield Throw", icon: "🛡", cd: 6, mp: 16, desc: "Hurl your shield. It bounces between up to four enemies, stunning each.",
+    effects: [{ type: "chain", mult: 1.9, jumps: 3, range: 12, jump: 6.5, falloff: 0.9, stun: 0.8, color: 0xc0c8d8 }] },
+  challenge: { name: "Challenge", icon: "⚑", cd: 15, mp: 20, desc: "Bellow a challenge: drag nearby enemies to you and gain +25 defense for 6s.",
+    effects: [{ type: "aoe", at: "self", radius: 7, mult: 0.7, pull: true, stun: 0.5, color: 0xffb84a }, { type: "buff", duration: 6, mods: { def: 25 }, aura: 0xffb84a }] },
+  // Archer
+  frost_arrow: { name: "Frost Arrow", icon: "❄", cd: 4, mp: 14, desc: "An icy arrow that shatters on impact, slowing everything nearby.",
+    effects: [{ type: "proj", speed: 26, mult: 1.8, range: 18, radius: 2.4, size: 0.3, slow: 2.5, shatter: 1.4, color: 0x9ae8ff }] },
+  sentry: { name: "Sentry", icon: "🏹", cd: 20, mp: 26, desc: "Plant a phantom archer that rains arrows on nearby enemies for 12s.",
+    effects: [{ type: "summon", kind: "sentry", count: 1, duration: 12 }] },
+  grapple_arrow: { name: "Grapple Arrow", icon: "⥅", cd: 8, mp: 16, desc: "Zip forward on a rope, untouchable, and fire a point-blank volley that heals you.",
+    effects: [{ type: "dash", dist: 7.5, invuln: true }, { type: "proj", speed: 26, mult: 1.3, count: 3, spread: 30, range: 12, size: 0.25, drain: 0.08, color: 0xf2e3b5 }] },
+  // Jester
+  blade_carousel: { name: "Blade Carousel", icon: "🎠", cd: 10, mp: 22, desc: "A ring of knives spins around you for 4s, slicing anything close.",
+    effects: [{ type: "aoe", at: "self", radius: 3.4, mult: 0.5, ticks: 10, interval: 0.4, color: 0xff6ad5 }] },
+  pie_in_the_face: { name: "Pie in the Face", icon: "🥧", cd: 6, mp: 14, desc: "Splat! A cone of cream stuns and slows everything in front of you.",
+    effects: [{ type: "melee", range: 5, arc: 70, mult: 1.3, stun: 1.4, slow: 2.5, color: 0xfff3d0 }] },
+  trapdoor: { name: "Trapdoor", icon: "🕳", cd: 12, mp: 20, desc: "A hidden trapdoor. The first enemies over it drop out of the fight for 4s and land hard.",
+    effects: [{ type: "trap", radius: 2.6, mult: 2.4, arm: 0.4, life: 15, stun: 4 }] },
+  // Death Knight
+  remorseless_winter: { name: "Remorseless Winter", icon: "❆", cd: 14, mp: 26, desc: "A freezing storm swirls around you for 5s, slowing and chilling all close enemies.",
+    effects: [{ type: "aoe", at: "self", radius: 4.6, mult: 0.5, ticks: 10, interval: 0.5, slow: 1.2, color: 0x9ae8ff }] },
+  plague_strike: { name: "Plague Strike", icon: "☣", cd: 6, mp: 14, desc: "A diseased strike that poisons everything in front of you for a long time.",
+    effects: [{ type: "melee", range: 3.2, arc: 140, mult: 1.6, poison: 7, color: 0x9aff5a }] },
+  corpse_explosion: { name: "Corpse Explosion", icon: "💥", cd: 9, mp: 22, desc: "Rip the dead apart: a blast of bone around your target that drains life.",
+    effects: [{ type: "aoe", at: "target", radius: 4, mult: 2.6, delay: 0.3, stun: 0.6, drain: 0.06, color: 0xe8dcc0 }] },
+  // Ranger
+  blade_flurry: { name: "Blade Flurry", icon: "✶", cd: 8, mp: 20, desc: "Eight lightning-fast twin-blade cuts in front of you.",
+    effects: [{ type: "melee", range: 2.8, arc: 140, mult: 0.42, hits: 8, interval: 0.08, color: 0xb8ffb0 }] },
+  pounce: { name: "Pounce", icon: "🐾", cd: 7, mp: 16, desc: "Leap like a wolf through enemies, rooting what you land on. Your wolves leap with you.",
+    effects: [{ type: "dash", dist: 7, mult: 1.8, invuln: true, stun: 0.3 }, { type: "aoe", at: "self", radius: 2.8, mult: 0.8, root: 1.6, color: 0x9fd88a }] },
+  thornwall: { name: "Thornwall", icon: "🌿", cd: 13, mp: 22, desc: "Brambles burst from the ground at your target for 4s, poisoning and slowing, and feed you life.",
+    effects: [{ type: "aoe", at: "target", radius: 3.8, mult: 0.45, ticks: 8, interval: 0.5, slow: 1, poison: 2, drain: 0.04, linger: true, color: 0x7dff5a }] },
 
   // ---------------- Legendary skills (one per class, 3 skill points) ----------------
   heavenly_severance: { name: "Heavenly Severance", icon: "⛩", cd: 20, mp: 45, legendary: true, desc: "Vanish through everything in a line, untouchable, then unleash four sweeping cuts all around you.",

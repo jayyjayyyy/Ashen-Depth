@@ -11,7 +11,7 @@ import { difficulty } from "../data/difficulty.js";
 import { makeItem, randomSlot, traderStock, POTIONS, SUMMONS, SUMMON_POWER, makeLoot, mobDropChance, statText, makeMythic, rollMythic, rollBonusRarity, GOLDEN_LEGENDARY_CHANCE } from "../data/items.js";
 import { JESTER_CARDS, CARD_ORDER } from "../data/classes.js";
 import { generateFloor, isRestFloor, vaultFloors, sanctumFloors } from "../world/dungeon.js";
-import { computeStats, gainXp, abilityPower, xpToNext, newRunStats } from "./progression.js";
+import { computeStats, gainXp, abilityPower, xpToNext, newRunStats, migrateLegendarySlot, legendarySkill } from "./progression.js";
 import { SHRINES, SHRINE_ORDER, OFFERINGS, shrineDef } from "../data/shrines.js";
 import { ELITE_AFFIXES, ELITE_IDS, ELITE_STATS, eliteChance } from "../data/elites.js";
 import { RELICS, relicChoices } from "../data/relics.js";
@@ -45,26 +45,32 @@ const BAG_SIZE = 30;
 const ALLIES = {
   // Jester's Mirror Image card: stands still and pulls enemies onto itself.
   decoy: { speed: 0, dmg: 0, height: 1.85, color: 0xff6ad5, hpPct: 0.6, taunt: 9, model: "player_jester" },
-  wolf: { speed: 7.5, dmg: 0.32, height: 1.1, color: 0x9fd8ff, hpPct: 0.35 },
+  // Ranger wolves stay until they die (no timer) and follow you to the next floor.
+  wolf: { speed: 7.5, dmg: 0.32, height: 1.1, color: 0x9fd8ff, hpPct: 0.7 },
+  // Archer's Sentry: a phantom archer that stands still and shoots.
+  sentry: { speed: 0, dmg: 0.3, height: 1.85, color: 0xf2e3b5, hpPct: 0.45, ranged: 11, shootCd: 0.55, model: "player_archer" },
   ghoul: { speed: 6, dmg: 0.32, height: 1.6, color: 0x6ad8ff, hpPct: 0.25 },
   // From the Summon item trait (armor and accessories).
   bonehound: { speed: 7.5, dmg: 0.28, height: 1.1, color: 0xe8dcc0, hpPct: 0.4 },
   emberwisp: { speed: 6.5, dmg: 0.22, height: 1.0, color: 0xff8a3a, hpPct: 0.25, ranged: 8, shootCd: 1.1 },
-  sentinel: { speed: 4.4, dmg: 0.16, height: 1.6, color: 0xb8aa98, hpPct: 0.9, taunt: 7 },
+  sentinel: { speed: 4.4, dmg: 0.16, height: 1.6, color: 0xb8aa98, hpPct: 1.1, taunt: 7 },
   gravemoth: { speed: 6.5, dmg: 0.12, height: 0.9, color: 0xc8b8ff, hpPct: 0.3, heal: 0.015 },
   // shot: status its projectiles apply. atkCd: seconds between melee hits (default 0.7).
   frostsprite: { speed: 6.5, dmg: 0.2, height: 1.0, color: 0x9ae8ff, hpPct: 0.25, ranged: 8, shootCd: 1.2, shot: { slow: 2 } },
   spectralblade: { speed: 8, dmg: 0.17, height: 1.3, color: 0xc8b8ff, hpPct: 0.3, atkCd: 0.4 },
   miretoad: { speed: 5, dmg: 0.13, height: 0.6, color: 0x8aff5a, hpPct: 0.45, ranged: 6, shootCd: 1.5, shot: { poison: 3 } },
-  // Legendary summons (4% of items). Medium-sized and much stronger.
+  // Legendary summons (4% of items). Big and much stronger.
   // dmgTaken: multiplier on damage it takes (above 1 = lower defense).
   // breath: fire cone that hits everything in front and sets it burning. cleave: extra enemies hit
   // next to the target. bite: a close-range strike that stuns, on its own cooldown.
-  dragon: { speed: 7, dmg: 0.5, height: 1.8, r: 0.6, color: 0xff6a2a, hpPct: 0.95, breath: { range: 5.5, arc: 75, cd: 2.0, burn: 3 } },
-  cerberus: { speed: 8, dmg: 0.34, height: 1.5, r: 0.6, color: 0xff4a2a, hpPct: 1.05, atkCd: 0.6, cleave: { n: 2, radius: 2.6 } },
-  kingcobra: { speed: 6, dmg: 0.38, height: 1.6, r: 0.55, color: 0xb8ff3a, hpPct: 0.65, dmgTaken: 1.15, ranged: 7, shootCd: 1.3, shot: { poison: 4, slow: 1.5 }, bite: { stun: 0.9, cd: 3.5, mult: 1.6 } },
+  // breath.burn: seconds the fire keeps burning (its own damage over time, separate from poison).
+  dragon: { speed: 7, dmg: 0.5, height: 2.3, r: 0.75, color: 0xff6a2a, hpPct: 0.95, breath: { range: 6, arc: 75, cd: 2.0, burn: 4 } },
+  cerberus: { speed: 8, dmg: 0.34, height: 1.95, r: 0.72, color: 0xff4a2a, hpPct: 1.05, atkCd: 0.6, cleave: { n: 2, radius: 2.6 } },
+  kingcobra: { speed: 6, dmg: 0.38, height: 2.05, r: 0.66, color: 0xb8ff3a, hpPct: 0.65, dmgTaken: 1.15, ranged: 7, shootCd: 1.3, shot: { poison: 5, slow: 1.5 }, bite: { stun: 0.9, cd: 3.5, mult: 1.6, poison: 5 } },
 };
 const SUMMON_RESPAWN = 12; // seconds before a fallen item summon comes back
+const MAX_WOLVES = 4;      // Ranger: most wolves out at once (they have no timer)
+const ALLY_LEASH = 15;     // a summon this far from you (off screen) comes back to your side
 
 // Embers each kind of enemy drops (scaled up with depth like gold). Summoned adds give none.
 const EMBER_DROP = { mob: [1, 3], mini: [15, 25], boss: [40, 60] };
@@ -187,6 +193,7 @@ export class Game {
   // ================= runs & floors =================
   startRun(char) {
     this.char = char;
+    migrateLegendarySlot(char);
     char.embers ||= 0;
     char.difficulty ||= "normal";
     char.ascension ||= 0;
@@ -200,11 +207,15 @@ export class Game {
     this.runSeed = this.daily ? dailySeed(this.daily) : (Math.random() * 1e9) | 0;
     this.shadyNext = false;
     this.lastFloor = undefined;
+    this.newRun = true; // nothing (like wolves) carries over from a previous run
     this.enterFloor(char.floor);
+    this.newRun = false;
     this.paused = false;
   }
 
   enterFloor(n) {
+    // Ranger wolves have no timer, so the pack follows you down (same floor run only).
+    const wolves = !this.newRun && this.player && !this.player.dead ? (this.allies || []).filter((a) => a.kind === "wolf" && a.life > 0).length : 0;
     this.clearFloor();
     this.char.floor = n;
     this.floor = n;
@@ -276,6 +287,7 @@ export class Game {
       // Skipped the last bonfire? The Ashmonger is waiting somewhere on this floor.
       if (this.shadyNext) { this.shadyNext = false; this.placeShady(); }
     }
+    if (wolves) this.later(0.4, () => { if (this.player && !this.player.dead) this.summonWolves(wolves); });
     // XP saved up while capped on the last floor turns into levels now.
     const banked = gainXp(this.char, 0, n);
     if (banked) this.later(2.6, () => this.ui.banner(`Level ${this.char.level}!`, `+${banked} skill point${banked > 1 ? "s" : ""} · open the menu to spend`));
@@ -340,11 +352,13 @@ export class Game {
     // Floor boss, asleep until the doors lock.
     const bossIdx = (n - 1 - Math.floor(n / 5)) % BOSS_ORDER.length;
     this.boss = this.spawnBossLike("boss", BOSS_ORDER[bossIdx], this.level.tileCenter(map.bossRoom.cx, map.bossRoom.cy));
-    // Golden enemy: 35% chance somewhere on the floor.
-    if (rng() < 0.35 && normal.length) {
+    // Golden enemy (drops gear or skill points): 50% chance somewhere on the floor.
+    // It's announced and always shown on the map so it can be hunted down.
+    if (rng() < 0.5 && normal.length) {
       const room = pick(rng, normal);
       this.spawnMob(pickMob(rng, n), spotIn(room), { golden: true });
       this.goldenOnFloor = true;
+      this.later(6, () => { if (this.enemies.some((e) => e.golden)) this.ui.toast("A golden enemy lurks on this floor. It's marked in gold on your map.", "#ffd040"); });
     } else this.goldenOnFloor = false;
   }
 
@@ -1074,7 +1088,8 @@ export class Game {
     const pow = abilityPower(this.char, id);
     const cdMax = a.cd * pow.cdMul;
     const mp = this.mpCost(a);
-    return { id, icon: a.icon, name: a.name, cdLeft: this.player.cds[id] || 0, cdMax: cdMax * this.stats.mods.cdMul, mp, mpOk: this.char.mp >= mp };
+    const cdr = id === CLASSES[this.char.classId].basic ? 1 : 1 - (this.stats.cdr || 0) / 100;
+    return { id, icon: a.icon, name: a.name, cdLeft: this.player.cds[id] || 0, cdMax: cdMax * this.stats.mods.cdMul * cdr, mp, mpOk: this.char.mp >= mp };
   }
   mpCost(a) { return a.mp ? Math.round(a.mp * this.stats.mods.mpCost * (this.char.equipment.weapon?.sig === "hierophant" ? 0.8 : 1)) : 0;
   }
@@ -1104,7 +1119,7 @@ export class Game {
     }
     const pow = abilityPower(ch, id);
     ch.mp -= cost;
-    p.cds[id] = a.cd * pow.cdMul * this.stats.mods.cdMul;
+    p.cds[id] = a.cd * pow.cdMul * this.stats.mods.cdMul * (basic ? 1 : 1 - (this.stats.cdr || 0) / 100);
     // Talent: Echo. Sometimes an ability refunds its MP and comes back twice as fast.
     const echo = this.stats.talents?.echo || 0;
     if (!basic && echo && Math.random() < echo) { ch.mp += cost; p.cds[id] *= 0.5; this.ui.floater(p.pos, "Echo!", "mana", 1.6); }
@@ -1130,7 +1145,15 @@ export class Game {
       p.stillT = 0;
       this.fx.ring(p.pos, 1.2, 0xffd24a, 0.25);
     }
-    this.runEffects(effects, dir, tgt, pow.dmgMul, id, swing.strikeIn, !!swing.big);
+    // Overcharge (Cooldown branch keystone): every 4th ability deals +50% damage.
+    let dmgMul = pow.dmgMul;
+    const tl2 = this.stats.talents || {};
+    if (!basic && tl2.overcharge && (this.castCount = (this.castCount || 0) + 1) % 4 === 0) {
+      dmgMul *= 1 + tl2.overcharge; this.ui.floater(p.pos, "Overcharge!", "crit", 1.6); this.fx.ring(p.pos, 1.8, 0xffe060, 0.35);
+    }
+    // Flow talent: each ability you use takes time off your other abilities' cooldowns.
+    if (!basic && tl2.flow) for (const k in p.cds) if (k !== id && k !== CLASSES[ch.classId].basic) p.cds[k] = Math.max(0, p.cds[k] - tl2.flow);
+    this.runEffects(effects, dir, tgt, dmgMul, id, swing.strikeIn, !!swing.big);
     if (!basic && this.hasRelic("echo_stone") && Math.random() < 0.15) { p.cds[id] = 0; this.ui.floater(p.pos, "Echo!", "info"); }
     if (basic && this.hasRelic("storm_sigil") && (this.stormCount = (this.stormCount || 0) + 1) % 8 === 0) {
       this.runEffects([{ type: "proj", speed: 24, mult: 0.7, count: 3, spread: 30, range: 14, size: 0.3, color: 0xfff27a }], dir, tgt, 1);
@@ -1218,6 +1241,8 @@ export class Game {
           }
           if (!e.back) p.face = { x: dx, z: dz };
           if (e.invuln) p.invuln = Math.max(p.invuln, 0.3);
+          // Pounce: your wolves leap in with you.
+          if (id === "pounce") this.later(0.25, () => { for (const w of this.allies) if (w.kind === "wolf" && w.life > 0) this.recallAlly(w); });
           break;
         }
         case "buff":
@@ -1271,12 +1296,20 @@ export class Game {
         }
         case "heal": {
           const st = this.stats, amt = st.hp * e.pct;
+          if (amt < 0) {
+            // Blood Oath: pay health for power. Never kills you.
+            this.char.hp = Math.max(1, this.char.hp + amt);
+            this.ui.floater(p.pos, `${Math.round(amt)}`, "dmg");
+            this.fx.ring(p.pos, 2, 0xd8202a, 0.5);
+            break;
+          }
           this.char.hp = Math.min(st.hp, this.char.hp + amt);
           this.ui.floater(p.pos, `+${Math.round(amt)}`, "heal");
           this.fx.ring(p.pos, 2, 0x6aff8a, 0.5);
           break;
         }
         case "summon":
+          if (e.kind === "wolf") { this.summonWolves(e.count); break; }
           for (let i = 0; i < e.count; i++) this.spawnAlly(e.kind, e.duration);
           break;
         case "trap": {
@@ -1312,6 +1345,27 @@ export class Game {
     this.allies.push(ally);
     this.fx.ring(pos, 1.5, cfg.color, 0.4);
     return ally;
+  }
+
+  // Ranger wolves have no timer: they stay until they die (and follow you down to the next floor).
+  // Calling more than MAX_WOLVES heals the pack instead of adding more.
+  summonWolves(count) {
+    const wolves = this.allies.filter((a) => a.kind === "wolf" && a.life > 0);
+    for (const w of wolves) { w.maxHp = this.stats.hp * ALLIES.wolf.hpPct; w.hp = w.maxHp; this.fx.ring(w.pos, 1.2, w.color, 0.3); }
+    for (let i = 0; i < count && wolves.length + i < MAX_WOLVES; i++) this.spawnAlly("wolf", Infinity);
+  }
+
+  // Brings a summon back next to you (it got stuck or left behind off screen).
+  recallAlly(a) {
+    const p = this.player;
+    for (let k = 0; k < 8; k++) {
+      const ang = Math.random() * Math.PI * 2, spot = p.pos.clone().add(V(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6));
+      if (this.level.fits ? this.level.fits(spot.x, spot.z, a.r) : !this.level.isWall(spot.x, spot.z)) { a.pos.copy(spot); break; }
+      if (k === 7) a.pos.copy(p.pos);
+    }
+    a.avatar.root.position.copy(a.pos);
+    a.lostT = 0;
+    this.fx.ring(a.pos, 1.3, a.color, 0.35);
   }
 
   // Keeps one companion out for each equipped weapon/armor/accessory with the Summon trait.
@@ -1551,6 +1605,12 @@ export class Game {
     let talentMul = 1;
     if (own && tl.moveDmg && this.isMoving()) talentMul *= 1 + tl.moveDmg;
     if (own && tl.lastStand && this.char.hp < st.hp * 0.35) talentMul *= 1.2;
+    // Attack-branch talents: Execute (low-health enemies) and Rampage (stacks from kills).
+    if (own && tl.execute && e.hp < e.maxHp * 0.35) talentMul *= 1 + tl.execute;
+    if (own && tl.rampage && this.rampage?.t > this.time) talentMul *= 1 + tl.rampage * this.rampage.n;
+    // Overcharge (Cooldown branch keystone): every 4th ability hits harder.
+    // Shatter (Ice Lance, Frost Arrow): extra damage on enemies that were already slowed.
+    if (o.shatter && e.slow > 0) { talentMul *= o.shatter; this.fx.sparks(V(e.pos.x, e.pos.z), 0xbff0ff, 6, 4); }
     const mods = st.mods;
     const critMul = 1.75 + (own ? (tl.critDmg || 0) + mods.critBonus : 0);
     const dmg = Math.max(1, base * rand(0.9, 1.1) * (weak ? 2.2 + (tl.critDmg || 0) + (own ? mods.critBonus : 0) : crit ? critMul : 1) * marked * talentMul * (this.curseDef.enemyTaken || 1) * (50 / (50 + e.defn)));
@@ -1578,8 +1638,11 @@ export class Game {
     if (o.stun) e.stun = Math.max(e.stun, o.stun * resist);
     if (o.root) e.root = Math.max(e.root, o.root * resist);
     if (o.slow) e.slow = Math.max(e.slow, o.slow);
-    if (o.poison) { e.poison = o.poison; e.poisonDps = Math.max(e.poisonDps, base * 0.35); }
-    const drain = (o.drain || 0) + mods.drain;
+    if (o.poison) { e.poison = Math.max(e.poison, o.poison); e.poisonDps = Math.max(e.poisonDps, base * 0.35); }
+    // Burning (dragon fire): its own damage over time, so it stacks with poison.
+    if (o.burn) { e.burn = Math.max(e.burn || 0, o.burn); e.burnDps = Math.max(e.burnDps || 0, base * 0.4); }
+    // Lifesteal stat (and Crit Leech talent) heal you from your own hits.
+    const drain = (o.drain || 0) + mods.drain + (own ? (st.lifesteal || 0) / 100 + (crit ? tl.critLeech || 0 : 0) : 0);
     if (drain && !this.player.dead) {
       const st2 = this.stats, heal = dmg * drain * this.asc.healMul;
       this.char.hp = Math.min(st2.hp, this.char.hp + heal);
@@ -1764,6 +1827,13 @@ export class Game {
       return;
     }
     e.dying = true;
+    // Talents that feed on kills: Rampage (stacking damage) and Feast (heal).
+    const ktl = this.stats?.talents || {};
+    if (ktl.rampage && !this.player?.dead) {
+      const n = this.rampage?.t > this.time ? Math.min(5, this.rampage.n + 1) : 1;
+      this.rampage = { n, t: this.time + 6 };
+    }
+    if (ktl.feast && !this.player?.dead) this.char.hp = Math.min(this.stats.hp, this.char.hp + this.stats.hp * ktl.feast * this.asc.healMul);
     this.fx.sparks(V(e.pos.x, e.pos.z), e.golden ? 0xffd040 : 0xbfb6a8, e.kind === "mob" ? 10 : 30, e.kind === "mob" ? 6 : 10);
     e.avatar.dispose(); disposeObject(e.bar);
     if (e.weakMesh) disposeObject(e.weakMesh);
@@ -1942,6 +2012,11 @@ export class Game {
       e.stun = Math.max(0, e.stun - dt); e.root = Math.max(0, e.root - dt); e.slow = Math.max(0, e.slow - dt);
       e.mark = Math.max(0, (e.mark || 0) - dt);
       if (e.weakMesh) this.updateWeakPoint(e, dt);
+      if (e.burn > 0) {
+        e.burn -= dt; e.hp -= e.burnDps * dt; e.burnTick = (e.burnTick || 0) + dt;
+        if (e.burnTick > 0.35) { e.burnTick = 0; e.avatar.flash(0xff7a1a, 0.08); this.fx.sparks(V(e.pos.x, e.pos.z), 0xff8a2a, 2, 2); }
+        if (e.hp <= 0) { this.killEnemy(e); continue; }
+      }
       if (e.poison > 0) { e.poison -= dt; e.hp -= e.poisonDps * dt; e.poisonTick = (e.poisonTick || 0) + dt; if (e.poisonTick > 0.5) { e.poisonTick = 0; e.avatar.flash(0x5aff3a, 0.08); } if (e.hp <= 0) { this.killEnemy(e); continue; } }
       if (e.down > 0) { this.updateDowned(e, dt); continue; }
       const regen = this.asc.enemyRegen;
@@ -2615,6 +2690,13 @@ export class Game {
           }
         }
       }
+      // Left behind or stuck off screen while you move on: come back to your side.
+      if (w.speed > 0) {
+        const far = dist2(w.pos, p.pos);
+        const lost = far > ALLY_LEASH || (far > 9 && !this.level.lineOfSight(w.pos, p.pos));
+        w.lostT = lost ? (w.lostT || 0) + dt : 0;
+        if (far > ALLY_LEASH * 1.6 || w.lostT > 1.5) this.recallAlly(w);
+      }
       let target = null, bd = 11;
       for (const e of this.enemies) { if (e.dying || e.asleep) continue; const d = dist2(e.pos, w.pos); if (d < bd) { bd = d; target = e; } }
       let moving = false;
@@ -2629,7 +2711,7 @@ export class Game {
         w.biteCd = w.bite.cd; w.cd = Math.max(w.cd, 0.5); w.avatar.attack();
         mobSwing(w, "attack", "swing");
         w.avatar.root.rotation.y = Math.atan2(target.pos.x - w.pos.x, target.pos.z - w.pos.z);
-        this.hitEnemy(target, st.atk * w.dmg * w.bite.mult, { ally: true, stun: w.bite.stun, poison: 3 });
+        this.hitEnemy(target, st.atk * w.dmg * w.bite.mult, { ally: true, stun: w.bite.stun, poison: w.bite.poison || 3 });
         this.fx.sparks(V(target.pos.x, target.pos.z), w.color, 6, 4);
       } else if (target && w.breath && d <= w.breath.range - 1 && w.cd <= 0 && this.level.lineOfSight(w.pos, target.pos)) {
         // Dragon: a cone of fire over everything in front of it.
@@ -2648,7 +2730,7 @@ export class Game {
           const ex = e.pos.x - w.pos.x, ez = e.pos.z - w.pos.z, l = Math.hypot(ex, ez);
           if (l > b.range + e.r) continue;
           if (l > 0.5 && Math.acos(Math.max(-1, Math.min(1, (ex * fx + ez * fz) / l))) > half) continue;
-          this.hitEnemy(e, st.atk * w.dmg, { ally: true, poison: b.burn });
+          this.hitEnemy(e, st.atk * w.dmg, { ally: true, burn: b.burn });
         }
       } else if (d > stop) {
         const dx = (goal.x - w.pos.x) / d, dz = (goal.z - w.pos.z) / d;

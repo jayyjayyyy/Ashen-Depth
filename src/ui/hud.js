@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ABILITIES } from "../data/abilities.js";
 import { CLASSES, JESTER_CARDS } from "../data/classes.js";
 import { RARITY, SUMMONS } from "../data/items.js";
-import { computeStats, xpToNext } from "../game/progression.js";
+import { computeStats, xpToNext, legendarySkill } from "../game/progression.js";
 import { CURSES, KINDLINGS, activeKindle } from "../game/runmods.js";
 import { abilitySvg, potionSvg } from "./icons.js";
 import { paintDial } from "./dials.js";
@@ -71,7 +71,8 @@ export class Hud {
       b.innerHTML = `${face}<span class="plate"><span class="nm"></span><span class="mpc"></span></span>`;
       b.addEventListener("pointerdown", (e) => {
         e.preventDefault();
-        const id = g().char.slots[+b.dataset.slot];
+        const id = b.dataset.legend ? legendarySkill(g().char) : g().char.slots[+b.dataset.slot];
+        if (!id) return;
         if (!g().queueAbility(id)) { b.classList.remove("denied"); void b.offsetWidth; b.classList.add("denied"); }
       });
     });
@@ -101,6 +102,7 @@ export class Hud {
       const g = this.game;
       if (!g?.char || this.menus.open) { if (k === "escape" && this.menus.open && this.menus.closable) this.menus.close(); return; }
       if (k === "1" || k === "2" || k === "3") g.queueAbility(g.char.slots[+k - 1]);
+      if (k === "4" || k === "g") { const L = legendarySkill(g.char); if (L) g.queueAbility(L); }
       if (k === " " || k === "j") g.queueBasic();
       if (k === "q") g.usePotion("hp");
       if (k === "e") g.usePotion("mp");
@@ -203,7 +205,9 @@ export class Hud {
       cdt: b.querySelector(".cdt"), dial: b.querySelector(".dial"),
     }));
     for (const a of this.abilityEls) {
-      const s = game.abilityState(ch.slots[+a.b.dataset.slot]);
+      const abId = a.b.dataset.legend ? legendarySkill(ch) : ch.slots[+a.b.dataset.slot];
+      if (a.b.dataset.legend) { const none = !abId; if (a.none !== none) { a.none = none; a.b.classList.toggle("none", none); } if (none) continue; }
+      const s = game.abilityState(abId);
       if (a.id !== s.id || a.mpv !== s.mp) {
         a.id = s.id; a.mpv = s.mp;
         a.ic.innerHTML = abilitySvg(s.id);
@@ -328,8 +332,8 @@ export class Hud {
     if (game.trader) dot(game.trader.pos.x, game.trader.pos.z, "#ffd84a", 1.2);
     if (game.shady) dot(game.shady.pos.x, game.shady.pos.z, "#c08aff", 1.3);
     for (const e of game.enemies) {
-      if (!seenAt(e.pos) && !e.def?.relentless) continue;
-      if (e.golden) dot(e.pos.x, e.pos.z, "#ffd040", 1);
+      if (!seenAt(e.pos) && !e.def?.relentless && !e.golden) continue;
+      if (e.golden) dot(e.pos.x, e.pos.z, "#ffd040", 1.3);
       else if (e.kind === "boss") dot(e.pos.x, e.pos.z, "#ff2a2a", 1.4);
       else if (e.def?.relentless) dot(e.pos.x, e.pos.z, "#ff7a2a", 1.2);
       else if (e.kind === "mini") dot(e.pos.x, e.pos.z, "#ff8a2a", 1.2);
@@ -407,7 +411,7 @@ export class Hud {
 
   abilityFired(id) {
     const slot = this.game.char.slots.indexOf(id);
-    const b = document.querySelector(`.ability[data-slot="${slot}"]`);
+    const b = slot < 0 ? (id === legendarySkill(this.game.char) ? document.querySelector(".ability.legend") : null) : document.querySelector(`.ability[data-slot="${slot}"]`);
     if (b) { b.classList.remove("fired"); void b.offsetWidth; b.classList.add("fired"); }
   }
 

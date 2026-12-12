@@ -3,7 +3,7 @@ import { newCharacter, computeStats } from "../src/game/progression.js";
 import { BOSSES } from "../src/data/enemies.js";
 import { canEquip } from "../src/data/items.js";
 import { CLASS_ORDER } from "../src/data/classes.js";
-import { CLASS_STRENGTHS, canAscend, tryAscend, ascendStats, ascendCost, upgradeItem, tryReforge, reforgeFailChance, upgradeLevel, makeItem as mk, makeMythic, rollMythic, mythicEmbers, mythicChance, rollBonusRarity, LOOT_RATE, mobDropChance, rollRarity, upgradeCost, statText, rarityOdds, GOLDEN_LEGENDARY_CHANCE, SHADY_LEGENDARY_CHANCE } from "../src/data/items.js";
+import { CLASS_STRENGTHS, canAscend, tryAscend, ascendStats, ascendCost, upgradeItem, tryReforge, reforgeFailChance, upgradeLevel, makeItem as mk, makeMythic, rollMythic, mythicEmbers, mythicChance, rollBonusRarity, LOOT_RATE, GEAR_DROP_RATE, LEGENDARY_RATE, mobDropChance, rollRarity, upgradeCost, statText, rarityOdds, GOLDEN_LEGENDARY_CHANCE, SHADY_LEGENDARY_CHANCE } from "../src/data/items.js";
 import { bossDepth, BOSS_HP_MULT } from "../src/data/enemies.js";
 import { equipItem } from "../src/game/progression.js";
 import { makeRng } from "../src/game/rng.js";
@@ -105,7 +105,7 @@ check(ashLimit(14) > ashLimit(8) && ashLimit(8) >= 200, "ash meter scales with f
   check(mythicEmbers(it) > 300, "mythic sells for embers");
   check(statText({ atk: 5, def: -3 }).includes("−3 DEF"), "negative stats shown with a minus");
   check(Math.abs(mythicChance("boss", 1) - 0.033 * 0.75 * LOOT_RATE) < 1e-12 && Math.abs(mythicChance("boss", 30) - 0.09 * LOOT_RATE) < 1e-12, "mythic boss odds are 75% of the old curve, times the loot rate");
-  check(LOOT_RATE === 0.97 && Math.abs(mobDropChance(10) - 0.09 * 0.97) < 1e-12 && Math.abs(mobDropChance(40) - 0.16 * 0.97) < 1e-12, "regular gear drops are 3% rarer");
+  check(LOOT_RATE === 0.97 && GEAR_DROP_RATE === 0.85 && Math.abs(mobDropChance(10) - 0.09 * 0.97 * 0.85) < 1e-12 && Math.abs(mobDropChance(40) - 0.16 * 0.97 * 0.85) < 1e-12, "regular gear drops are 3% rarer, then 15% rarer");
   check(mythicChance("boss", 30) > mythicChance("boss", 1) && mythicChance("boss", 40) === mythicChance("boss", 30), "mythic boss odds still rise, then cap");
   check(Math.abs(mythicChance("golden", 8) - 0.0375 * LOOT_RATE) < 1e-12 && Math.abs(mythicChance("hunter", 8) - 0.06 * LOOT_RATE) < 1e-12 && mythicChance("mob", 5) === 0, "golden and hunter mythic odds, none from mobs");
   check(!(rarityOdds(10, "boss").mythic > 0), "mythic never rolls from normal loot");
@@ -171,17 +171,17 @@ check(ashLimit(14) > ashLimit(8) && ashLimit(8) >= 200, "ash meter scales with f
     const k = Math.max(0, Math.min(1, (floor - 1) / 24));
     const t = OLD[source], o = rarityOdds(floor, source);
     const blend = (r) => t.shallow[r] + (t.deep[r] - t.shallow[r]) * k;
-    const leg = blend("legendary") * 0.75;
+    const leg = blend("legendary") * 0.75 * LEGENDARY_RATE;
     check(near(o.common, blend("common")) && near(o.rare, blend("rare")), `${source} f${floor}: common and rare unchanged`);
-    check(near(o.legendary, leg) && near(o.epic, blend("epic") + blend("legendary") * 0.25), `${source} f${floor}: legendary cut 25%, added to epic`);
+    check(LEGENDARY_RATE === 0.97 && near(o.legendary, leg) && near(o.epic, blend("epic") + blend("legendary") * (1 - 0.75 * LEGENDARY_RATE)), `${source} f${floor}: legendary cut 25% then 3% more, added to epic`);
     check(near(o.common + o.rare + o.epic + o.legendary, 100) && !(o.mythic > 0), `${source} f${floor}: weights still sum to 100`);
   }
   const rng = makeRng(3);
   const counts = { common: 0, rare: 0, epic: 0, legendary: 0, mythic: 0 };
   const N = 80000;
   for (let i = 0; i < N; i++) counts[rollRarity(rng, 25, "boss")]++;
-  check(Math.abs(counts.legendary / N - 0.3) < 0.008 && counts.mythic === 0, `deep boss legendary ~30% (${(counts.legendary / N * 100).toFixed(2)}%)`);
-  check(Math.abs(GOLDEN_LEGENDARY_CHANCE - 0.225) < 1e-12 && Math.abs(SHADY_LEGENDARY_CHANCE - 0.2625) < 1e-12, "golden and Ashmonger legendary chances");
+  check(Math.abs(counts.legendary / N - 0.3 * 0.97) < 0.008 && counts.mythic === 0, `deep boss legendary ~30% (${(counts.legendary / N * 100).toFixed(2)}%)`);
+  check(Math.abs(GOLDEN_LEGENDARY_CHANCE - 0.225 * 0.97) < 1e-12 && Math.abs(SHADY_LEGENDARY_CHANCE - 0.2625) < 1e-12, "golden and Ashmonger legendary chances");
   let leg = 0, epic = 0, shop = 0;
   const shopRng = makeRng(4);
   for (let i = 0; i < 4000; i++) for (const it of shadyStock(shopRng, 12, "knight")) { shop++; if (it.rarity === "legendary") leg++; else if (it.rarity === "epic") epic++; }
