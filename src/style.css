@@ -47,6 +47,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .bar.ash { height: 6px; margin-top: 2px; } .bar.ash i { background: linear-gradient(90deg, #5a4e46, #ff7a2a); } .bar.ash span { font-size: 6px; line-height: 6px; color: #e8d8c8; letter-spacing: 1px; }
 .bar.ash.hunted { box-shadow: 0 0 0 1px #ff5a1a; animation: ashpulse 0.8s ease-in-out infinite alternate; }
 @keyframes ashpulse { from { opacity: 1; } to { opacity: 0.55; } }
+.streak { margin-top: 3px; font-size: 10px; font-weight: 700; color: #ffb35a; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+.bar.streakbar { height: 4px; margin: 2px 0 0; } .bar.streakbar i { background: linear-gradient(90deg, #ff7a2a, #ffd040); transition: none; }
+#tb-label { position: fixed; right: calc(8px + var(--safe-r)); bottom: calc(6px + var(--safe-b)); z-index: 40; pointer-events: none; font-size: 10px; font-weight: 700; letter-spacing: 1px; color: rgba(255, 179, 90, 0.75); text-shadow: 0 1px 2px #000; }
 .mods { display: flex; gap: 6px; font-size: 9.5px; margin-top: 2px; color: #d8b0ff; white-space: nowrap; overflow: hidden; }
 .mods .kindle { color: #ff8a3a; }
 .item .sig { color: #c8b8ff; }

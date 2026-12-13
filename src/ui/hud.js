@@ -4,6 +4,7 @@ import { CLASSES, JESTER_CARDS } from "../data/classes.js";
 import { RARITY, SUMMONS } from "../data/items.js";
 import { computeStats, xpToNext, legendarySkill } from "../game/progression.js";
 import { CURSES, KINDLINGS, activeKindle } from "../game/runmods.js";
+import { streakAlive, streakMult, STREAK_WINDOW } from "../game/streak.js";
 import { abilitySvg, potionSvg } from "./icons.js";
 import { paintDial } from "./dials.js";
 
@@ -166,6 +167,14 @@ export class Hud {
       this.bar("#hud-ash", a.t / a.limit);
       const hunted = game.enemies.some((e) => e.def?.relentless);
       this.put(ashWrap, "hunt", hunted, (h) => ashWrap.classList.toggle("hunted", h));
+    }
+    // Ember Streak (AshenDepthTB): show from 3 kills, timer bar via quantized bar().
+    const streakEl = this.el$("#hud-streak"), st = game.streak;
+    const streakOn = streakAlive(st, game.time) && st.count >= 3;
+    this.put(streakEl, "on", streakOn, (on) => streakEl.classList.toggle("hidden", !on));
+    if (streakOn) {
+      this.text("#hud-streak-t", `🔥 ${st.count} STREAK x${streakMult(st.count).toFixed(2).replace(/0$/, "")}`);
+      this.bar("#hud-streak-bar", (st.expiresAt - game.time) / STREAK_WINDOW);
     }
     const C = CURSES[game.curse], k = activeKindle(ch);
     const mods = `${C ? `<span class="curse" title="${C.name}">${C.icon} ${C.name}</span>` : ""}${k ? `<span class="kindle" title="${KINDLINGS[k.id].name}">${KINDLINGS[k.id].icon}</span>` : ""}`;
