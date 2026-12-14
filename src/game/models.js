@@ -20,7 +20,7 @@ async function loadGlb(loader, url) {
   return gltf;
 }
 
-export async function loadModels() {
+export async function loadModels(onProgress = () => {}) {
   let manifest;
   try { manifest = await (await fetch("models/manifest.json")).json(); } catch { return; }
   heldByKey = manifest.held || {};
@@ -32,7 +32,9 @@ export async function loadModels() {
   for (const [name, file] of Object.entries(manifest.weapons || {})) {
     jobs.push(loadGlb(loader, `models/${file}`).then((g) => { weaponCache[name] = g; }).catch((e) => console.warn(`Weapon ${name} (${file}) failed to load`, e)));
   }
-  await Promise.all(jobs);
+  let done = 0;
+  onProgress(0, jobs.length);
+  await Promise.all(jobs.map((j) => j.finally(() => onProgress(++done, jobs.length))));
 }
 
 const PI = Math.PI;

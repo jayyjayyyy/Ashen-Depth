@@ -663,6 +663,12 @@ export class Game {
     this.ui.fade(() => this.enterFloor(this.floor + 1));
   }
 
+  // After resting, buying, selling, reforging or kindling on the same floor is saved too,
+  // so quitting can't undo a purchase or refund a failed reforge.
+  autosave() {
+    if (this.restedHere && !this.daily && this.char && !this.player?.dead) saveGame(this.char);
+  }
+
   rest() {
     const st = this.stats;
     this.char.hp = st.hp; this.char.mp = st.mp;
