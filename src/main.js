@@ -21,7 +21,12 @@ document.addEventListener("visibilitychange", () => {
 });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
-loadModels().finally(() => menus.openTitle());
+// Show the title art and a progress bar right away while the 3D models load.
+menus.openLoading();
+loadModels((done, total) => menus.setLoading(done, total)).finally(() => menus.openTitle());
+
+// Android Back button: MainActivity calls this. Close the open menu, or pause the game.
+window.__onBack = () => menus.back();
 
 // Handy for testing from the browser console.
 window.__game = game;

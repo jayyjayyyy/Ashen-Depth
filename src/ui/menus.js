@@ -51,12 +51,37 @@ export class Menus {
   }
 
   close() {
+    if (this.screenKey?.startsWith("trader:") || this.screenKey === "bonfire") this.game.autosave?.();
     this.root.innerHTML = ""; this.root.className = "";
     this.open = false;
     if (this.game.char && !this.game.player?.dead) this.game.paused = false;
   }
 
   on(sel, fn) { this.root.querySelectorAll(sel).forEach((el) => el.addEventListener("click", (e) => fn(el, e))); }
+
+  // ---------------- loading ----------------
+  openLoading() {
+    this.render(`<div class="logo">ASHEN DEPTHS</div><div class="tag">Lighting the fire…</div>
+      <div class="load-bar"><i id="load-fill"></i></div>`, "title-screen");
+  }
+  setLoading(done, total) {
+    const f = this.root.querySelector("#load-fill");
+    if (f) f.style.width = `${total ? Math.round((done / total) * 100) : 100}%`;
+  }
+
+  // Android Back button (sent from MainActivity). Returns true when the game handled it;
+  // false lets the app go to the background instead of closing.
+  back() {
+    const g = this.game;
+    if (this.open) {
+      const prev = this.root.querySelector("[data-act=back], [data-act=no]");
+      if (prev) { prev.click(); return true; }
+      if (g.char) { if (this.closable) this.close(); return true; }
+      return false; // title screen
+    }
+    if (g.char && !g.player?.dead) { this.openPause(); return true; }
+    return !!g.char;
+  }
 
   // ---------------- title ----------------
   openTitle() {
@@ -360,6 +385,7 @@ export class Menus {
         <button class="btn primary small" data-act="buy" ${ch.gold < it.price || ch.inventory.length >= 30 ? "disabled" : ""}>${ch.inventory.length >= 30 ? "Bag full" : `Buy ${it.price}g`}</button></div>` : ""; })()}`;
     const body = tab === "buy" ? buy : tab === "forge" ? this.forgeHtml() : tab === "souls" ? this.soulsHtml() : this.gearHtml(true);
     const tabs = shady ? [["buy", "Buy"], ["sell", "Sell & equip"]] : [["buy", "Buy"], ["sell", "Sell & equip"], ["forge", "Reforge"], ["souls", "Souls"]];
+    game.autosave?.(); // every trade re-opens this screen, so this saves each change
     this.render(`<div class="panel"><div class="panel-head"><h2>${shady ? "The Ashmonger" : "Trader"}</h2>
       <div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${tab === k ? "on" : ""}" data-tab="${k}">${n}</button>`).join("")}</div>
       <div class="spacer"></div><span class="gold" style="font-weight:700;margin-right:8px">● ${ch.gold}g</span><span class="ember" style="font-weight:700;margin-right:8px">✹ ${ch.embers || 0}</span><button class="x" data-act="close">✕</button></div>
@@ -427,6 +453,7 @@ export class Menus {
   // ---------------- bonfire ----------------
   openBonfire(game) {
     const ch = game.char, cost = kindleCost(game.floor), cur = activeKindle(ch);
+    game.autosave?.();
     const opts = KINDLE_ORDER.map((id) => {
       const K = KINDLINGS[id], on = cur?.id === id;
       return `<button class="item kindle ${on ? "sel" : ""}" data-kindle="${id}" ${on || (ch.embers || 0) < cost ? "disabled" : ""}><div class="grow"><div class="n">${K.icon} ${esc(K.name)}</div><div class="s">${esc(K.desc)} until the next bonfire</div></div><span class="price ember">${on ? "Burning" : `${cost} ✹`}</span></button>`;
