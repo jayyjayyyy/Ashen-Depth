@@ -12,6 +12,7 @@ import { makeItem, randomSlot, traderStock, POTIONS, SUMMONS, SUMMON_POWER, make
 import { JESTER_CARDS, CARD_ORDER } from "../data/classes.js";
 import { generateFloor, isRestFloor, vaultFloors, sanctumFloors } from "../world/dungeon.js";
 import { computeStats, gainXp, abilityPower, xpToNext, newRunStats, migrateLegendarySlot, legendarySkill } from "./progression.js";
+import { newStreak, streakKill, resetStreak } from "./streak.js";
 import { SHRINES, SHRINE_ORDER, OFFERINGS, shrineDef } from "../data/shrines.js";
 import { ELITE_AFFIXES, ELITE_IDS, ELITE_STATS, eliteChance } from "../data/elites.js";
 import { RELICS, relicChoices } from "../data/relics.js";
@@ -199,6 +200,7 @@ export class Game {
     char.ascension ||= 0;
     char.pacts ||= [];
     char.run ||= newRunStats();
+    this.streak = newStreak(); // Ember Streak (AshenDepthTB), lives on Game, not in the save
     char.relics ||= [];
     if (this.player) this.player.hand = [];
     // Daily dungeon: everyone gets the same seed today. Otherwise a fresh random one.
@@ -226,6 +228,7 @@ export class Game {
     this.rng = makeRng(this.runSeed + n * 7 + 3);
     this.enemies = []; this.projectiles = []; this.zones = []; this.traps = []; this.allies = []; this.pickups = []; this.timers = []; this.summonCd = {}; this.souls = []; this.emberPile = null;
     this.bossLocked = false; this.bossDead = false; this.boss = null; this.trader = null; this.shady = null; this.bossHitTaken = false;
+    resetStreak(this.streak); // Ember Streak does not carry between floors
     this.shrine = null; this.trial = null; this.lore = null;
     music.setMood("calm");
     if (!this.daily) this.trackMax("deepest", n);
@@ -1812,6 +1815,7 @@ export class Game {
   die() {
     const p = this.player;
     this.char.hp = 0; p.dead = true;
+    resetStreak(this.streak);
     if (this.char.run) this.char.run.killer = this.lastHitBy || "the Depths";
     this.newBest = !this.daily && recordBest(this.char.classId, this.char.difficulty, this.floor);
     if (this.bossLocked && !this.bossDead) this.track("bossDeaths");
@@ -1852,14 +1856,28 @@ export class Game {
     const ch = this.char;
     this.char.kills++;
     const mods = this.stats.mods, run = ch.run;
+    // Ember Streak (AshenDepthTB): reward-only, stacks with Rampage (damage).
+    // Summoned enemies don't count, so boss summons can't keep a streak alive.
+    let streakMult = 1;
+    if (!e.summoned) {
+      this.streak ||= newStreak();
+      const sr = streakKill(this.streak, this.time, e.kind === "boss" ? 5 : e.kind === "mini" ? 3 : 1);
+      streakMult = sr.mult;
+      if (run && sr.count > (run.bestStreak || 0)) run.bestStreak = sr.count;
+      this.trackMax("bestStreak", sr.count);
+      if (sr.milestone) {
+        this.ui.toast(`🔥 ${sr.milestone} STREAK x${sr.mult}`, "#ffb35a");
+        this.ui.floater(this.player.pos, `${sr.milestone} STREAK x${sr.mult}`, "ember", 1.8);
+      }
+    }
     if (!e.summoned && e.type) {
       if (recordKill(e.type) && e.kind === "mob") this.ui.toast(`New Codex entry: ${MOBS[e.type]?.name || e.name}`);
     }
     const plunder = ch.equipment.weapon?.sig === "goblinking" ? 1.6 : 1; // Kingsplunder weapon
-    const gold = Math.round(randInt(Math.random, e.gold[0], e.gold[1]) * plunder * (this.stats.goldMul || 1) * mods.goldMul);
+    const gold = Math.round(randInt(Math.random, e.gold[0], e.gold[1]) * plunder * (this.stats.goldMul || 1) * mods.goldMul * streakMult);
     ch.gold += gold;
     this.ui.floater(e.pos, `+${gold}g`, "gold", 0.6);
-    const embers = Math.round(this.emberDrop(e) * mods.emberMul);
+    const embers = Math.round(this.emberDrop(e) * mods.emberMul * streakMult);
     if (run) { run.kills++; run.gold += gold; run.embers += embers; if (e.kind === "mini") run.minis++; if (e.kind === "boss") run.bosses++; }
     if (embers) { ch.embers = (ch.embers || 0) + embers; this.ui.floater(e.pos, `+${embers} ✹`, "ember", 1.2); }
     if (e.golden) this.track("goldenKills");
@@ -1882,7 +1900,7 @@ export class Game {
     if (this.curseDef.volatile && e.kind === "mob") this.volatileBurst(e);
     if (e.def?.relentless) { this.ui.toast("The Ash Hunter falls. The ash settles... for now.", "#ff8a3a"); this.tryMythic("hunter", e.pos); }
     if (e.golden) this.tryMythic("golden", e.pos);
-    const lv = gainXp(ch, e.xp, this.floor);
+    const lv = gainXp(ch, Math.round(e.xp * (1 + (streakMult - 1) / 2)), this.floor); // XP gets half the streak bonus (level is floor-capped)
     // Your level can't pass the floor you're on; tell the player once per floor.
     if (!lv && ch.level >= this.floor && ch.xp >= xpToNext(ch.level) && this.capNoticeFloor !== this.floor) {
       this.capNoticeFloor = this.floor;

@@ -24,7 +24,7 @@ export function newCharacter(classId, difficultyId = "normal", ascension = 0) {
 
 // Numbers for the end-of-run summary.
 export function newRunStats() {
-  return { time: 0, dmgDealt: 0, dmgTaken: 0, biggestHit: 0, kills: 0, minis: 0, bosses: 0, gold: 0, embers: 0, secrets: 0, shrines: 0, trials: 0, potions: 0, killer: null };
+  return { time: 0, dmgDealt: 0, dmgTaken: 0, biggestHit: 0, kills: 0, minis: 0, bosses: 0, gold: 0, embers: 0, secrets: 0, shrines: 0, trials: 0, potions: 0, bestStreak: 0, killer: null };
 }
 
 // Every special modifier on the character: shrine pacts and gear set bonuses, merged.

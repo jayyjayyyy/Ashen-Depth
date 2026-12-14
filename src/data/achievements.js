@@ -19,4 +19,5 @@ export const ACHIEVEMENTS = [
   { id: "ascend", name: "Ascendant", desc: "Unlock Ascension 1", stat: "ascension", need: 1 },
   { id: "vault", name: "Safecracker", desc: "Open a secret vault", stat: "vaults", need: 1 },
   { id: "stubborn", name: "Stubborn", desc: "Die in boss fights 10 times", stat: "bossDeaths", need: 10 },
+  { id: "streak25", name: "Inferno", desc: "Reach a 25-kill Ember Streak", stat: "bestStreak", need: 25 },
 ];
