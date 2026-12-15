@@ -608,9 +608,11 @@ export class Game {
   updateLights() {
     const p = this.player.pos;
     this.playerLight.position.set(p.x, 5, p.z + 1);
-    // Point the 4 torch lights at the nearest torches.
-    if ((this.lightTick = (this.lightTick || 0) + 1) % 15 === 0 || !this.torchSorted) {
-      this.torchSorted = [...this.level.torches].sort((a, b) => dist2(a, p) - dist2(b, p)).slice(0, 4);
+    // Point the torch lights at the nearest torches: 4 normally, all 8 on Ultra (the extra 4 are only in the scene there).
+    const nLights = this.quality === "ultra" ? 8 : 4;
+    if ((this.lightTick = (this.lightTick || 0) + 1) % 15 === 0 || !this.torchSorted || this.torchSorted.n !== nLights) {
+      this.torchSorted = [...this.level.torches].sort((a, b) => dist2(a, p) - dist2(b, p)).slice(0, nLights);
+      this.torchSorted.n = nLights;
     }
     this.torchLights.forEach((l, i) => {
       const t = this.torchSorted[i];

@@ -19,7 +19,7 @@ import { ASCENSION_RULES, ASCENSION_GOAL, unlockedAscension, ascensionMods } fro
 import { codexEntries, codexKills, STAT_KILLS, bestFloor } from "../data/codex.js";
 import { DIFFICULTIES, DIFFICULTY_ORDER, difficulty } from "../data/difficulty.js";
 import { newCharacter, computeStats, canLearn, learn, availableAbilities, equipAbility, equipItem, xpToNext } from "../game/progression.js";
-import { loadSave, clearSave } from "../game/save.js";
+import { loadSave, clearSave, exportBackup, readBackup, importBackup } from "../game/save.js";
 import { isUnlocked, featProgress } from "../game/feats.js";
 import { HeroPreview } from "./preview.js";
 import { CURSES, curseText, KINDLINGS, KINDLE_ORDER, kindleCost, activeKindle, kindle, SOUL_WEAPONS, soulForgeCost, forgeSoulWeapon, sigText, SOUL_BOONS, MAX_BOON_STACKS, TRIUMPH_STACKS, boonText, absorbSoul, activeTriumph, breakdownSouls, breakDown, bindLostSouls, LOST_PER_SOUL, dailyKey, dailyBest, dailyScore, recordDaily } from "../game/runmods.js";
@@ -95,8 +95,11 @@ export class Menus {
       <button class="btn ${c ? "" : "primary"}" data-act="new">New game</button>
       <button class="btn" data-act="codex">Codex</button>
       <button class="btn" data-act="daily">Daily Dungeon<span class="sub">${(() => { const b = dailyBest(); return b ? `Today's best: ${b.score.toLocaleString()} (floor ${b.floor})` : "Same dungeon for everyone today"; })()}</span></button>
+      <div class="title-small"><button class="btn small" data-act="guide">How to play</button><button class="btn small" data-act="backup">Back up or restore</button></div>
       ${c ? `<div class="empty-note" style="margin-top:10px">Starting a new game replaces your saved run. The daily dungeon doesn't touch it.</div>` : ""}
     `, "title-screen");
+    this.on("[data-act=guide]", () => this.openGuide(() => this.openTitle()));
+    this.on("[data-act=backup]", () => this.openBackup());
     this.on("[data-act=continue]", () => this.startGame(structuredClone(save.char)));
     this.on("[data-act=new]", () => this.openClassSelect(undefined, false));
     this.on("[data-act=daily]", () => this.openClassSelect(undefined, true));
@@ -165,7 +168,63 @@ export class Menus {
     catch (err) { console.warn("Hero preview failed", err); }
   }
 
+  // ---------------- how to play ----------------
+  // Shown once before the first run, and any time from the title screen.
+  openGuide(done) {
+    const touch = matchMedia?.("(pointer: coarse)").matches;
+    const rows = touch
+      ? [["Move", "Drag anywhere on the left side of the screen"], ["Attack", "Hold ⚔ to keep swinging"], ["Abilities", "The three round buttons (they cost MP)"], ["Legendary skill", "The gold button, once you've learned it"], ["Potions", "Red heals, blue restores MP"], ["Map", "Tap the minimap to make it bigger"], ["Menu", "Tap your health panel for skills, gear and settings"]]
+      : [["Move", "WASD or the arrow keys"], ["Attack", "Space or J (hold to repeat)"], ["Abilities", "1, 2 and 3 (they cost MP)"], ["Legendary skill", "4 or G"], ["Potions", "Q heals, E restores MP"], ["Interact", "F (doors, chests, traders, bonfires)"], ["Map and menu", "N for the big map, Tab or M for skills, gear and settings"]];
+    this.render(`<div class="panel" style="max-width:460px"><div class="panel-head"><h2>How to play</h2></div><div class="panel-body">
+      <div class="stats-list guide">${rows.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join("")}</div>
+      <p class="empty-note">Go down floor by floor. Every 5th floor has a bonfire: rest there to heal and save. If you die, you go back to your last bonfire.</p>
+      <div style="text-align:center"><button class="btn primary" data-act="ok">Got it</button></div></div></div>`, "dim");
+    this.on("[data-act=ok]", () => { try { localStorage.setItem("ashen-depths-guide-v1", "1"); } catch { /* ignore */ } done(); });
+  }
+
+  // ---------------- backup code ----------------
+  openBackup(msg = "") {
+    let code = "";
+    try { code = exportBackup(); } catch { /* storage blocked */ }
+    this.render(`<div class="panel" style="max-width:520px"><div class="panel-head"><button class="x" data-act="back">←</button><h2>Back up or restore</h2></div><div class="panel-body">
+      <p class="empty-note">This code holds everything the game has saved on this phone: your run, best floors, codex, feats and settings. Keep a copy somewhere safe, like a note or a message to yourself, before you reinstall or switch phones.</p>
+      <div class="slot-label">Your backup code</div>
+      <textarea class="code-box" id="bk-out" readonly rows="4">${esc(code)}</textarea>
+      <button class="btn small primary" data-act="copy">Copy code</button>
+      <div class="slot-label">Restore from a code</div>
+      <textarea class="code-box" id="bk-in" rows="4" placeholder="Paste a backup code here"></textarea>
+      <button class="btn small" data-act="restore">Restore</button>
+      ${msg ? `<p class="diff-note">${esc(msg)}</p>` : ""}</div></div>`, "dim");
+    this.on("[data-act=back]", () => this.openTitle());
+    this.on("[data-act=copy]", async (el) => {
+      const box = this.root.querySelector("#bk-out");
+      box.select();
+      let ok = false;
+      try { await navigator.clipboard.writeText(code); ok = true; } catch { try { ok = document.execCommand("copy"); } catch { /* ignore */ } }
+      el.textContent = ok ? "Copied ✓" : "Select the code and copy it";
+    });
+    this.on("[data-act=restore]", () => {
+      const pasted = this.root.querySelector("#bk-in").value;
+      const r = readBackup(pasted);
+      if (!r.ok) return this.openBackup(r.why);
+      const when = r.savedAt ? new Date(r.savedAt).toLocaleDateString() : "an earlier date";
+      const run = r.char && CLASSES[r.char.classId] ? `${CLASSES[r.char.classId].name}, level ${r.char.level}, floor ${r.char.floor}` : "no saved run";
+      this.render(`<div class="panel" style="max-width:420px"><div class="panel-body" style="text-align:center">
+        <p>Restore the backup from ${esc(when)} (${esc(run)})? It replaces everything the game has saved on this phone now.</p>
+        <button class="btn" data-act="no">Cancel</button><button class="btn primary" data-act="yes">Restore</button></div></div>`, "dim");
+      this.on("[data-act=no]", () => this.openBackup());
+      this.on("[data-act=yes]", () => {
+        const done = importBackup(pasted);
+        if (!done.ok) return this.openBackup(done.why);
+        location.reload();
+      });
+    });
+  }
+
   startGame(char) {
+    let seen = false;
+    try { seen = localStorage.getItem("ashen-depths-guide-v1") === "1"; } catch { seen = true; }
+    if (!seen) return this.openGuide(() => this.startGame(char));
     this.close();
     this.hud.show(true);
     this.hud.fade(() => this.game.startRun(char));

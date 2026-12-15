@@ -232,4 +232,15 @@ Balance numbers (damage, health, prices, drop chances) live in `src/data/`.
 
 ## Signing
 
-APKs are signed with a shared test key (`android/app/ashen-debug.keystore`), so every build installs over the last one. That's fine for playing and sharing the APK, but before uploading to Google Play, create your own private release key in Android Studio (**Build → Generate Signed App Bundle**) and keep it out of the repo.
+### Signing key
+
+Until you add your own key, APKs are signed with a shared test key (`android/app/ashen-debug.keystore`), so every build installs over the last one. Anyone can read that key in this repo, so make your own before you share the game widely or upload it to Google Play:
+
+1. **Back up your progress first.** On the title screen, tap **Back up or restore**, then **Copy code**, and paste the code somewhere safe. A build signed with a new key can't install over the old app, so you'll uninstall it once and restore from the code.
+2. On a computer with Java installed, make a key (pick your own password, and keep the file and password somewhere safe, not in this repo):
+   `keytool -genkeypair -v -keystore ashen-release.jks -alias ashen -keyalg RSA -keysize 2048 -validity 10000`
+3. Turn the file into text: `base64 -w0 ashen-release.jks` on Linux, or `base64 -i ashen-release.jks` on a Mac.
+4. In this repo on GitHub, open **Settings → Secrets and variables → Actions** and add four secrets: `ASHEN_KEYSTORE_BASE64` (the text from step 3), `ASHEN_KEYSTORE_PASSWORD`, `ASHEN_KEY_ALIAS` (`ashen`), and `ASHEN_KEY_PASSWORD` (the same password unless you chose a different one).
+5. The next build signs with your key. Uninstall the old app, install the new APK, and restore your code.
+
+To sign a build on your own computer, set `ASHEN_KEYSTORE_FILE` to the path of your `.jks` file plus the same three password and alias settings before running Gradle.
