@@ -42,10 +42,27 @@ jobs:
           npm run build
           npx cap sync android
 
+      # Your private signing key, from the repo's Actions secrets. If the secrets aren't set,
+      # the build signs with the shared test key instead.
+      - name: Load signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ASHEN_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ashen-release.jks"
+            echo "ASHEN_KEYSTORE_FILE=$RUNNER_TEMP/ashen-release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the private key from secrets."
+          else
+            echo "No signing secrets set; signing with the shared test key."
+          fi
+
       - name: Build APK
         working-directory: android
         env:
           BUILD_NUMBER: ${{ github.run_number }}
+          ASHEN_KEYSTORE_PASSWORD: ${{ secrets.ASHEN_KEYSTORE_PASSWORD }}
+          ASHEN_KEY_ALIAS: ${{ secrets.ASHEN_KEY_ALIAS }}
+          ASHEN_KEY_PASSWORD: ${{ secrets.ASHEN_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon

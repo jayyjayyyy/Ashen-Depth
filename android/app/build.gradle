@@ -19,14 +19,25 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // Shared test key: every build (yours or GitHub's) is signed the same way, so updates
-    // install over the previous version. Make a private release key before publishing to Google Play.
+    // Signing. When the ASHEN_KEYSTORE_* settings are present (GitHub Actions secrets, or your own
+    // environment), builds are signed with your private key, which never goes in the repo.
+    // Without them, builds fall back to the shared test key so they still work and still install
+    // over older test builds. See "Signing key" in the README.
+    def ks = System.getenv("ASHEN_KEYSTORE_FILE")
+    def usePrivateKey = ks && file(ks).exists()
     signingConfigs {
         debug {
-            storeFile file("ashen-debug.keystore")
-            storePassword "android"
-            keyAlias "androiddebugkey"
-            keyPassword "android"
+            if (usePrivateKey) {
+                storeFile file(ks)
+                storePassword System.getenv("ASHEN_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ASHEN_KEY_ALIAS")
+                keyPassword System.getenv("ASHEN_KEY_PASSWORD") ?: System.getenv("ASHEN_KEYSTORE_PASSWORD")
+            } else {
+                storeFile file("ashen-debug.keystore")
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
         }
     }
     buildTypes {
