@@ -661,9 +661,17 @@ export class Game {
   interact() { this.interactable()?.act(); }
 
   descend() {
+    // A quick double tap used to start two fades, so the second one skipped a floor.
+    // Lock the target floor at the first tap and ignore taps until it has loaded.
+    // (Ported from rom PR #34, where this fix landed in the wrong repo.)
+    if (this.descending) return;
+    this.descending = true;
     // Walked past the bonfire without resting: the Ashmonger notices.
     if (this.map.rest && !this.restedHere) this.shadyNext = true;
-    this.ui.fade(() => this.enterFloor(this.floor + 1));
+    const next = this.floor + 1;
+    this.ui.fade(() => {
+      try { this.enterFloor(next); } finally { this.descending = false; }
+    });
   }
 
   rest() {
