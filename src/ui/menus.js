@@ -614,6 +614,7 @@ export class Menus {
     const rows = [
       ["Killed by", esc(r.killer || "the Depths")], ["Time", time],
       ["Enemies slain", fmt(r.kills)], ["Mini-bosses / bosses", `${r.minis} / ${r.bosses}`],
+      ["Best Ember Streak", fmt(r.bestStreak || 0)],
       ["Damage dealt", fmt(r.dmgDealt)], ["Damage taken", fmt(r.dmgTaken)], ["Biggest hit", fmt(r.biggestHit)],
       ["Gold earned", fmt(r.gold)], ["Embers earned", fmt(r.embers)], ["Potions drunk", r.potions],
       ["Secrets found", r.secrets], ["Shrines used", r.shrines], ["Trials won", r.trials],
